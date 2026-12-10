@@ -497,6 +497,39 @@ local ThemeManager = {} do
 		return tab:AddLeftGroupbox('Themes')
 	end
 
+	local FONT_CHOICES = {
+		'Code', 'RobotoMono', 'Gotham', 'SourceSans', 'Roboto', 'Arial', 'Ubuntu', 'Nunito',
+		'BuilderSans', 'TitilliumWeb', 'Jura', 'JosefinSans', 'Oswald', 'FredokaOne', 'SciFi',
+	}
+
+	function ThemeManager:SetFont(name)
+		local Library = self.Library
+		if not table.find(FONT_CHOICES, name) then return end
+		local old, new = Library.Font, Enum.Font[name]
+		Library.Font = new
+
+		-- only text that follows the menu font changes, headings keep their own
+		for _, object in ipairs(Library.ScreenGui:GetDescendants()) do
+			if object:IsA('TextLabel') or object:IsA('TextButton') or object:IsA('TextBox') then
+				if object.Font == old then object.Font = new end
+			end
+		end
+
+		local Window = Library.Window
+		for _, Tab in next, (Window and Window.Tabs or {}) do
+			local width = Library:GetTextBounds(Tab.Label.Text, new, Library.FontSize + 2)
+			Tab.TopSize = UDim2.new(0, width + 12, 1, 0)
+			if Window.TabLayout ~= 'Expandable Sidebar' then
+				Tab.Button.Size = Tab.TopSize
+			end
+		end
+
+		if Library.Watermark and Library.WatermarkText then
+			local X, Y = Library:GetTextBounds(Library.WatermarkText.Text, new, Library.FontSize)
+			Library.Watermark.Size = UDim2.new(0, X + 15, 0, (Y * 1.5) + 3)
+		end
+	end
+
 	function ThemeManager:CreateInterfaceSettings(tab)
 		self.InterfaceSettingsTabs = self.InterfaceSettingsTabs or {}
 		if self.InterfaceSettingsTabs[tab] then return end
@@ -721,6 +754,24 @@ local ThemeManager = {} do
 			end,
 		})
 		Window:SetTabLayout(savedLayout)
+		local FONT_FILE = self.Folder .. '/ui-font.txt'
+		local savedFont = Library.Font.Name
+		if isfile and readfile and isfile(FONT_FILE) then
+			local success, loadedFont = pcall(readfile, FONT_FILE)
+			if success and table.find(FONT_CHOICES, loadedFont) then
+				savedFont = loadedFont
+			end
+		end
+		UIGroup:AddDropdown('UIFont', {
+			Text = 'Font',
+			Values = FONT_CHOICES,
+			Default = table.find(FONT_CHOICES, savedFont) or 1,
+			Callback = function(value)
+				self:SetFont(value)
+				if writefile then pcall(writefile, FONT_FILE, value) end
+			end,
+		})
+		self:SetFont(savedFont)
 		UIGroup:AddSlider('SidebarAnimationSpeed', {
 			Text = 'Sidebar animation speed',
 			Default = 60,
