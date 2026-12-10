@@ -5,6 +5,25 @@ local TeleportService = game:GetService("TeleportService")
 local LocalPlayer = Players.LocalPlayer
 local GameId = game.GameId
 
+-- LuaProt SDK requires a global request/http_request (see sdk.luaprot.net).
+local function bindLuaProtHttp()
+	local g = (getgenv and getgenv()) or _G
+	if g.http_request or g.request or (http and http.request) then
+		return true
+	end
+	local req = (syn and syn.request)
+		or (fluxus and fluxus.request)
+		or (Krnl and Krnl.request)
+		or (http and http.request)
+	if type(req) == "function" then
+		g.request = req
+		g.http_request = req
+		return true
+	end
+	return false
+end
+bindLuaProtHttp()
+
 local DISCORD_INVITE = "https://discord.gg/PMYBkah2Kq"
 local DISCORD_LABEL = "discord.gg/PMYBkah2Kq"
 local KEY_FILE = "goat_hub_key.txt"
@@ -14,9 +33,9 @@ local LOGO_IMAGE = "rbxassetid://120910636292753"
 local Games = {
 	{ Id = 6035872082, Place = 17625359962, Name = "Rivals", Script = "70770555380354344965", Playing = 155515 },
 	{ Id = 7935634976, Place = 102871156420149, Name = "The Lost Front", Script = "59964054702423901643", Playing = 3275 },
-    { Id = 10155360168, Place = 126987974021910, Name = "illegal Soccer", Script = "12972943968795940911", Playing = 20400 },
+	{ Id = 10155360168, Place = 126987974021910, Name = "illegal Soccer", Script = "12972943968795940911", Playing = 20400 },
+	{ Id = 2619619496, Place = 6872265039, Name = "Bedwars", Script = "23905197673399950894", Playing = 16213 },
 	{ Id = 7326934954, Place = 79546208627805, Name = "99 Nights in the Forest", Script = "36530871158949597907", Playing = 117422 },
-    { Id = 2619619496, Place = 6872265039, Name = "Bedwars", Script = "23905197673399950894", Playing = 16213 },
 	{ Id = 5995470825, Place = 17516596118, Name = "Hypershot", Script = "48794175449906367489", Playing = 19590 },
 	{ Id = 4777817887, Place = 13772394625, Name = "Blade Ball", Script = "23487425834520961143", Playing = 14363 },
 	{ Id = 4730278139, Place = 13621938427, Name = "Untitled Boxing Game", Script = "46358056084884904300", Playing = 6370 },
@@ -25,7 +44,7 @@ local Games = {
 	{ Id = 6726637224, Place = 71600459831333, Name = "Street Life Remastered", Script = "38051361310081996139", Playing = 2798 },
 	{ Id = 113491250, Place = 292439477, Name = "Phantom Forces", Script = "69023828772129730861", Playing = 2519 },
 	{ Id = 9807649116, Place = 102837194624695, Name = "Tactical: Swat Simulator", Script = "43582573096609583474", Playing = 2045 },
-	{ Id = 807930589, Place = 2317712696, Name = "The Wild West", Script = "13746182053885141707", Playing = 1632 },
+	{ Id = 807930589, Place = 2317712696, Name = "The Wild West", Script = nil, Playing = 1632 },
 	{ Id = 3258873704, Place = 8542259458, Name = "SkyWars", Script = "81982446223044293233", Playing = 952 },
 	{ Id = 5200655965, Place = 15092647980, Name = "Project Smash", Script = "05018654462611029174", Playing = 693 },
 	{ Id = 97314177, Place = 221718525, Name = "Ninja Tycoon", Script = "89066052075251198843", Playing = 623 },
@@ -41,6 +60,45 @@ for _, g in ipairs(Games) do
 	if g.Script then
 		Scripts[g.Id] = g.Script
 	end
+end
+
+local function scriptIdForThisGame()
+	local id = Scripts[GameId]
+	if id then
+		return id
+	end
+	local placeId = game.PlaceId
+	for _, g in ipairs(Games) do
+		if g.Place == placeId and g.Script then
+			return g.Script
+		end
+	end
+	return nil
+end
+
+local function loadLuaProtSdk()
+	if not bindLuaProtHttp() then
+		return false, "Executor missing HTTP request (syn.request / request / http_request)"
+	end
+	local ok, sdkOrErr = pcall(function()
+		local src = game:HttpGet("https://sdk.luaprot.net/")
+		if type(src) ~= "string" or #src < 64 then
+			error("SDK download failed or was empty")
+		end
+		local chunk, compileErr = loadstring(src)
+		if not chunk then
+			error(compileErr or "SDK compile error")
+		end
+		local instance = chunk()
+		if type(instance) ~= "table" then
+			error("LuaProt SDK did not initialize (check executor HTTP support)")
+		end
+		return instance
+	end)
+	if not ok then
+		return false, tostring(sdkOrErr)
+	end
+	return true, sdkOrErr
 end
 
 -- UE theme (GoatAuth ThemeManager): Main 181818 / Accent 4777b6 / Outline 1f1f1f / Font ffffff
@@ -1542,31 +1600,29 @@ local function promptForKey(message, prefills, validateFn)
 end
 
 local function LoadScript()
-	local scriptId = Scripts[GameId]
+	local scriptId = scriptIdForThisGame()
 	if not scriptId then
 		updateCard({
 			title = "GOAT Hub",
 			account = "No script for this game",
-			meta = "",
+			meta = "GameId " .. tostring(GameId),
 			dismissAfter = 4,
 		})
 		return false
 	end
 
-	local sdkSuccess, sdk = pcall(function()
-		return loadstring(game:HttpGet("https://sdk.luaprot.net/"))()
-	end)
-	if not sdkSuccess then
+	local sdkOk, sdk = loadLuaProtSdk()
+	if not sdkOk or type(sdk) ~= "table" then
 		updateCard({
 			title = "GOAT Hub",
 			account = "SDK failed",
-			meta = "",
-			dismissAfter = 4,
+			meta = tostring(type(sdk) == "string" and sdk or sdk),
+			dismissAfter = 6,
 		})
 		return false
 	end
 
-	sdk.scriptId = scriptId
+	sdk.scriptId = tostring(scriptId)
 
 	local function validateKey(key)
 		local checkOk, checkResult = pcall(function()
@@ -1599,8 +1655,8 @@ local function LoadScript()
 		key = promptForKey("No key found — enter yours to continue.", nil, validateKey)
 		if not key then
 			destroyNotice()
-			return false
-		end
+        return false
+    end
 	end
 
 	storeKey(key)
