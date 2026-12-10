@@ -144,25 +144,20 @@ local ThemeManager = {} do
 		if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
 	end
 
-	-- Light strand draped across the top of the window, hanging off the right side.
-	-- It lives outside the window because the window clips its own children.
-	function ThemeManager:CreateChristmasGarland(holder)
-		local overlay = Instance.new('Frame')
-		overlay.Name = 'ChristmasGarland'
-		overlay.BackgroundTransparency = 1
-		overlay.BorderSizePixel = 0
-		overlay.ZIndex = 12
-		overlay.Parent = self.Library.ScreenGui
+	-- Pine garland with lights in the top right corner: it runs from the top edge round to the side edge.
+	function ThemeManager:CreateChristmasLights(layer)
+		local radius = 104
+		local rgb = Color3.fromRGB
+		local greens = { rgb(30, 88, 52), rgb(46, 118, 68), rgb(22, 66, 42), rgb(72, 140, 88) }
+		local bulbColors = { rgb(232, 52, 62), rgb(255, 196, 61), rgb(62, 200, 105), rgb(70, 150, 255), rgb(255, 240, 214) }
+		local red, darkRed, gold = rgb(214, 40, 52), rgb(150, 22, 36), rgb(232, 184, 72)
 
-		local wireColor = Color3.fromRGB(38, 92, 58)
-		local bulbColors = {
-			Color3.fromRGB(232, 52, 62), Color3.fromRGB(255, 196, 61), Color3.fromRGB(62, 190, 100),
-			Color3.fromRGB(70, 150, 255), Color3.fromRGB(255, 240, 214),
-		}
-		local wires, bulbs = {}, {}
-
-		local function frame(color, zindex, round, parent)
+		-- positions are measured from the top right corner, x counting leftwards as negative
+		local function frame(parent, x, y, width, height, color, zindex, round)
 			local object = Instance.new('Frame')
+			object.AnchorPoint = Vector2.new(0.5, 0.5)
+			object.Position = parent == layer and UDim2.new(1, x, 0, y) or UDim2.fromOffset(x, y)
+			object.Size = UDim2.fromOffset(width, height)
 			object.BackgroundColor3 = color
 			object.BorderSizePixel = 0
 			object.ZIndex = zindex
@@ -171,131 +166,165 @@ local ThemeManager = {} do
 				corner.CornerRadius = UDim.new(1, 0)
 				corner.Parent = object
 			end
-			object.Parent = parent or overlay
+			object.Parent = parent
 			return object
 		end
 
-		local function makeBulb(index)
+		local function line(from, to, thickness, color, zindex)
+			local delta = to - from
+			local object = frame(layer, (from.X + to.X) / 2, (from.Y + to.Y) / 2,
+				math.ceil(delta.Magnitude) + 1, thickness, color, zindex)
+			object.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+		end
+
+		-- two soft swags, pinned at both edges and in the middle
+		local function point(t)
+			local angle = t * math.pi / 2
+			local reach = radius + 9 * math.abs(math.sin(t * math.pi * 2))
+			return Vector2.new(-math.cos(angle) * reach, math.sin(angle) * reach)
+		end
+
+		local random = Random.new(25)
+		local steps = 52
+		for step = 0, steps do
+			local here = point(step / steps)
+			local ahead = point(math.min(step / steps + 0.01, 1.01))
+			local heading = math.atan2(ahead.Y - here.Y, ahead.X - here.X)
+			for side = -1, 1, 2 do
+				for _ = 1, 2 do
+					local angle = heading + side * random:NextNumber(0.35, 1.35)
+					local tip = here + Vector2.new(math.cos(angle), math.sin(angle)) * random:NextNumber(7, 14)
+					line(here, tip, 1, greens[random:NextInteger(1, #greens)], 43)
+				end
+			end
+			if step < steps then
+				line(here, point((step + 1) / steps), 3, rgb(74, 58, 36), 44)
+			end
+		end
+
+		-- light wire twisting round the branch
+		local previous = point(0)
+		for step = 1, 44 do
+			local t = step / 44
+			local base = point(t)
+			local nextPoint = base + base.Unit * math.sin(t * math.pi * 14) * 4
+			line(previous, nextPoint, 1, rgb(12, 36, 24), 45)
+			previous = nextPoint
+		end
+
+		local function berries(t)
+			local at = point(t)
+			for index, offset in ipairs({ Vector2.new(-3, -1), Vector2.new(3, -2), Vector2.new(0, 4) }) do
+				frame(layer, at.X + offset.X, at.Y + offset.Y, 6, 6, index == 3 and darkRed or red, 46, true)
+				frame(layer, at.X + offset.X - 1, at.Y + offset.Y - 1, 2, 2, rgb(255, 190, 190), 47, true)
+			end
+		end
+		berries(0.18)
+		berries(0.72)
+
+		local glows = {}
+		for index, t in ipairs({ 0.08, 0.27, 0.39, 0.62, 0.82, 0.93 }) do
+			local at = point(t)
 			local color = bulbColors[(index - 1) % #bulbColors + 1]
-			local root = frame(color, 13, false)
-			root.BackgroundTransparency = 1
-			root.AnchorPoint = Vector2.new(0.5, 0)
-			root.Size = UDim2.fromOffset(18, 18)
-			local glow = frame(color, 13, true, root)
-			glow.AnchorPoint = Vector2.new(0.5, 0.5)
-			glow.Position = UDim2.fromOffset(9, 9)
-			glow.Size = UDim2.fromOffset(18, 18)
-			glow.BackgroundTransparency = 0.78
-			local cap = frame(wireColor, 15, false, root)
-			cap.Position = UDim2.fromOffset(7, 0)
-			cap.Size = UDim2.fromOffset(4, 4)
-			local body = frame(color, 14, true, root)
-			body.Position = UDim2.fromOffset(5, 3)
-			body.Size = UDim2.fromOffset(8, 12)
-			return { Root = root, Glow = glow }
+			local x, y = at.X, at.Y + 9
+			local halo = frame(layer, x, y + 1, 24, 24, color, 47, true)
+			halo.BackgroundTransparency = 0.9
+			local glow = frame(layer, x, y + 1, 15, 17, color, 47, true)
+			glow.BackgroundTransparency = 0.7
+			frame(layer, x, y - 5, 5, 5, rgb(150, 150, 140), 49)
+			frame(layer, x, y + 2, 7, 11, color, 48, true)
+			frame(layer, x - 1.5, y, 2, 4, rgb(255, 255, 255), 49, true).BackgroundTransparency = 0.25
+			glows[index] = { glow, halo }
 		end
 
-		local function layout()
-			local width = holder.AbsoluteSize.X
-			if width < 60 then return end
+		-- baubles on threads, swinging a little
+		local baubles = {}
+		for index, data in ipairs({ { t = 0.33, length = 30, color = gold }, { t = 0.74, length = 22, color = red } }) do
+			local at = point(data.t)
+			local height = (data.length + 18) * 2
+			-- the holder is centred on the knot, so rotating it swings the bauble from there
+			local swing = frame(layer, at.X, at.Y, 20, height, data.color, 50)
+			swing.BackgroundTransparency = 1
+			local knot = height / 2
+			frame(swing, 10, knot + data.length / 2, 1, data.length, rgb(200, 200, 190), 50)
+			frame(swing, 10, knot + data.length + 1, 5, 4, gold, 52)
+			local ball = frame(swing, 10, knot + data.length + 10, 16, 16, data.color, 51, true)
+			local shade = Instance.new('UIGradient')
+			shade.Color = ColorSequence.new(rgb(255, 255, 255), rgb(120, 110, 110))
+			shade.Rotation = 55
+			shade.Parent = ball
+			frame(swing, 7, knot + data.length + 7, 4, 3, rgb(255, 255, 255), 53, true).BackgroundTransparency = 0.2
+			baubles[index] = swing
+		end
 
-			local points = {}
-			local first, span = 24, (width - 24) / 3
-			for swag = 0, 2 do
-				for step = 0, 11 do
-					local t = step / 12
-					table.insert(points, Vector2.new(first + span * (swag + t), -27 + 48 * t * (1 - t)))
-				end
-			end
-			-- over the right corner, then down the outside edge
-			local a, b, c = Vector2.new(width, -27), Vector2.new(width + 20, -26), Vector2.new(width + 13, 24)
-			for step = 0, 9 do
-				local t = step / 10
-				table.insert(points, a:Lerp(b, t):Lerp(b:Lerp(c, t), t))
-			end
-			for step = 0, 24 do
-				local t = step / 24
-				table.insert(points, Vector2.new(c.X + math.sin(t * math.pi * 2) * 5, c.Y + 170 * t))
-			end
+		-- bow on the middle pin
+		local pin = point(0.5)
+		for side = -1, 1, 2 do
+			local tail = frame(layer, pin.X + side * 5, pin.Y + 11, 6, 20, darkRed, 54)
+			tail.Rotation = -side * 24
+			local loop = frame(layer, pin.X + side * 9, pin.Y - 2, 17, 11, red, 55, true)
+			loop.Rotation = side * 18
+			frame(layer, pin.X + side * 10, pin.Y - 2, 8, 4, darkRed, 56, true).Rotation = side * 18
+		end
+		frame(layer, pin.X, pin.Y, 8, 9, red, 57, true)
 
-			local travelled, bulbCount = 18, 0
-			for index = 1, #points - 1 do
-				local from, to = points[index], points[index + 1]
-				local delta = to - from
-				local wire = wires[index]
-				if not wire then
-					wire = frame(wireColor, 12, false)
-					wire.AnchorPoint = Vector2.new(0.5, 0.5)
-					wires[index] = wire
-				end
-				wire.Position = UDim2.fromOffset((from.X + to.X) / 2, (from.Y + to.Y) / 2)
-				wire.Size = UDim2.fromOffset(math.ceil(delta.Magnitude) + 1, 2)
-				wire.Rotation = math.deg(math.atan2(delta.Y, delta.X))
-
-				travelled += delta.Magnitude
-				if travelled >= 28 then
-					travelled = 0
-					bulbCount += 1
-					bulbs[bulbCount] = bulbs[bulbCount] or makeBulb(bulbCount)
-					bulbs[bulbCount].Root.Position = UDim2.fromOffset(to.X, to.Y - 1)
-					bulbs[bulbCount].Root.Visible = true
-				end
-			end
-			for index = bulbCount + 1, #bulbs do
-				bulbs[index].Root.Visible = false
+		local function twinkle(phase)
+			for index, pair in ipairs(glows) do
+				local lit = (index + phase) % 2 == 0
+				pair[1].BackgroundTransparency = lit and 0.6 or 0.92
+				pair[2].BackgroundTransparency = lit and 0.86 or 0.98
 			end
 		end
 
+		local function sway(elapsed)
+			for index, swing in ipairs(baubles) do
+				swing.Rotation = math.sin(elapsed * 1.4 + index * 2) * 6
+			end
+		end
+
+		return twinkle, sway
+	end
+
+	-- The hat sits over the corner, outside the window, because the window clips its own children.
+	function ThemeManager:CreateChristmasHat(holder)
 		local hat = Instance.new('ImageLabel')
-		hat.Name = 'SantaHat'
+		hat.Name = 'ChristmasHat'
 		hat.BackgroundTransparency = 1
 		hat.Image = 'rbxassetid://83592850394470'
 		hat.ScaleType = Enum.ScaleType.Fit
 		hat.AnchorPoint = Vector2.new(0.5, 0.5)
-		hat.Position = UDim2.fromOffset(14, -8)
 		hat.Size = UDim2.fromOffset(70, 70)
 		hat.Rotation = -24
 		hat.ZIndex = 600
-		hat.Parent = overlay
+		hat.Parent = self.Library.ScreenGui
 
 		local enabled = true
 		local function sync()
-			overlay.AnchorPoint = holder.AnchorPoint
-			overlay.Position = holder.Position
-			overlay.Size = holder.Size
-			overlay.Visible = enabled and holder.Visible and holder.GroupTransparency < 0.5
-		end
-
-		local function watch(property, callback)
-			local connection = holder:GetPropertyChangedSignal(property):Connect(callback)
-			if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
+			local position, size, anchor = holder.Position, holder.Size, holder.AnchorPoint
+			hat.Position = UDim2.new(
+				position.X.Scale - size.X.Scale * anchor.X, position.X.Offset - size.X.Offset * anchor.X + 14,
+				position.Y.Scale - size.Y.Scale * anchor.Y, position.Y.Offset - size.Y.Offset * anchor.Y - 8)
+			hat.Visible = enabled and holder.Visible and holder.GroupTransparency < 0.5
 		end
 		for _, property in ipairs({ 'AnchorPoint', 'Position', 'Size', 'Visible', 'GroupTransparency' }) do
-			watch(property, sync)
+			local connection = holder:GetPropertyChangedSignal(property):Connect(sync)
+			if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
 		end
-		watch('AbsoluteSize', layout)
 		sync()
-		layout()
 
-		return {
-			SetEnabled = function(value)
-				enabled = value
-				sync()
-			end,
-			Twinkle = function(phase)
-				if not overlay.Visible then return end
-				for index, bulb in ipairs(bulbs) do
-					bulb.Glow.BackgroundTransparency = (index + phase) % 2 == 0 and 0.68 or 0.93
-				end
-			end,
-		}
+		return function(value)
+			enabled = value
+			sync()
+		end
 	end
 
 	function ThemeManager:SetChristmasDecorations(enabled)
 		enabled = enabled == true
+		local gameName = self.Library and self.Library.Window and self.Library.Window.AddedTitleLabel
+		if gameName then gameName.ZIndex = enabled and 60 or 1 end
 		if self.ChristmasLayer then
 			self.ChristmasLayer.Visible = enabled
-			self.ChristmasGarland.SetEnabled(enabled)
+			self.SetChristmasHat(enabled)
 			return
 		end
 		if not enabled then return end
@@ -334,8 +363,8 @@ local ThemeManager = {} do
 		snow.ZIndex = 41
 		snow.Parent = layer
 
-		local garland = self:CreateChristmasGarland(holder)
-		self.ChristmasGarland = garland
+		local twinkle, sway = self:CreateChristmasLights(layer)
+		self.SetChristmasHat = self:CreateChristmasHat(holder)
 
 		-- presents and tree at the bottom
 		image('Tree', 102517715549136, Vector2.new(1, 1), UDim2.new(1, -4, 1, -2), UDim2.fromOffset(92, 92), 0.3, 42)
@@ -364,8 +393,9 @@ local ThemeManager = {} do
 			elapsed += delta
 			if math.floor(elapsed * 2) ~= phase then
 				phase = math.floor(elapsed * 2)
-				garland.Twinkle(phase)
+				twinkle(phase)
 			end
+			sway(elapsed)
 			for _, item in ipairs(flakes) do
 				local y = (item.StartY + elapsed * item.Speed) % 1.1 - 0.05
 				item.Object.Position = UDim2.new(item.StartX, math.sin(elapsed + item.Phase) * item.Drift, y, 0)
