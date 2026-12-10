@@ -5,23 +5,257 @@ local TeleportService = game:GetService("TeleportService")
 local LocalPlayer = Players.LocalPlayer
 local GameId = game.GameId
 
--- LuaProt SDK requires a global request/http_request (see sdk.luaprot.net).
+-- LuaProt SDK uses global request/http_request; game:HttpGet is often empty in-game.
+local function getRequestFn()
+	local g = (getgenv and getgenv()) or _G
+	if type(g.http_request) == "function" then
+		return g.http_request
+	end
+	if type(g.request) == "function" then
+		return g.request
+	end
+	if syn and type(syn.request) == "function" then
+		return syn.request
+	end
+	if fluxus and type(fluxus.request) == "function" then
+		return fluxus.request
+	end
+	if Krnl and type(Krnl.request) == "function" then
+		return Krnl.request
+	end
+	if http and type(http.request) == "function" then
+		return http.request
+	end
+	if type(request) == "function" then
+		return request
+	end
+	if type(http_request) == "function" then
+		return http_request
+	end
+	return nil
+end
+
 local function bindLuaProtHttp()
 	local g = (getgenv and getgenv()) or _G
-	if g.http_request or g.request or (http and http.request) then
-		return true
+	local req = getRequestFn()
+	if type(req) ~= "function" then
+		return false
 	end
-	local req = (syn and syn.request)
-		or (fluxus and fluxus.request)
-		or (Krnl and Krnl.request)
-		or (http and http.request)
-	if type(req) == "function" then
-		g.request = req
-		g.http_request = req
-		return true
-	end
-	return false
+	g.request = g.request or req
+	g.http_request = g.http_request or req
+	_G.request = _G.request or req
+	_G.http_request = _G.http_request or req
+	return true
 end
+
+local function extractHttpBody(res)
+	if type(res) == "string" then
+		return res
+	end
+	if type(res) ~= "table" then
+		return nil
+	end
+	local body = res.Body or res.body or res.Data or res.data
+	if type(body) == "string" then
+		return body
+	end
+	return nil
+end
+
+local function httpStatusCode(res)
+	if type(res) ~= "table" then
+		return nil
+	end
+	return res.StatusCode or res.status_code or res.Status or res.status
+end
+
+local function httpFetch(url, options)
+	options = options or {}
+	local method = options.Method or "GET"
+	local headers = options.Headers or {}
+	local req = getRequestFn()
+
+	if type(req) == "function" then
+		local payload = {
+			Url = url,
+			url = url,
+			Method = method,
+			method = method,
+			Headers = headers,
+			headers = headers,
+		}
+		if options.Body then
+			payload.Body = options.Body
+			payload.body = options.Body
+		end
+		local ok, res = pcall(req, payload)
+		if ok then
+			return extractHttpBody(res), httpStatusCode(res), res
+		end
+	end
+
+	if method == "GET" then
+		local ok, body = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if ok and type(body) == "string" and #body > 0 then
+			return body, 200, nil
+		end
+		local HttpService = game:GetService("HttpService")
+		ok, body = pcall(function()
+			return HttpService:GetAsync(url, true)
+		end)
+		if ok and type(body) == "string" and #body > 0 then
+			return body, 200, nil
+		end
+	end
+
+	return nil, nil, nil
+end
+
+local function resolveLuaProtNode()
+	local cached = getgenv and getgenv().LP_NODE
+	if type(cached) == "string" and cached ~= "" then
+		return cached
+	end
+	for _, seed in ipairs({ "eu-1", "us-1" }) do
+		local body, code = httpFetch("https://" .. seed .. ".luaprot.net/api/v1/nodes/get")
+		if code == 200 and type(body) == "string" then
+			local ok, data = pcall(function()
+				return game:GetService("HttpService"):JSONDecode(body)
+			end)
+			if ok and type(data) == "table" and type(data.node) == "string" and data.node ~= "" then
+				if getgenv then
+					getgenv().LP_NODE = data.node
+				end
+				return data.node
+			end
+		end
+	end
+	return nil
+end
+
+-- Built-in SDK when sdk.luaprot.net DNS fails (common). Same API as official loader SDK.
+local function createEmbeddedLuaProtSdk()
+	local req = getRequestFn()
+	if type(req) ~= "function" then
+		error("No request function")
+	end
+	local node = resolveLuaProtNode()
+	if not node then
+		error("LuaProt nodes unreachable (eu-1 / us-1)")
+	end
+	local HttpService = game:GetService("HttpService")
+
+	local function fetchLoaderSource(scriptId)
+		local url = "https://" .. node .. ".luaprot.net/api/v1/loaders/get/" .. tostring(scriptId)
+		local body, code = httpFetch(url)
+		if code ~= 200 or type(body) ~= "string" or #body < 32 then
+			error("Loader HTTP " .. tostring(code or "?") .. " (" .. tostring(body and #body or 0) .. " bytes)")
+		end
+		return body
+	end
+
+	return {
+		scriptId = nil,
+		loadScript = function(self, key)
+			if not self.scriptId then
+				LocalPlayer:Kick("No scriptId set for LuaProt loader")
+				return
+			end
+			lp_key = lp_key or key or "x"
+			local src = fetchLoaderSource(self.scriptId)
+			local chunk, compileErr = loadstring(src)
+			if not chunk then
+				error(compileErr or "loader compile error")
+			end
+			return chunk()
+		end,
+		checkKey = function(self, key)
+			if not self.scriptId then
+				return { status = "MISSING_SCRIPTID", message = "No scriptId value was set." }
+			end
+			local url = "https://" .. node .. ".luaprot.net/api/v1/sdk/check"
+			local payload = HttpService:JSONEncode({
+				scriptId = self.scriptId,
+				key = key or "x",
+				placeId = game.PlaceId,
+			})
+			local body, code = httpFetch(url, {
+				Method = "POST",
+				Headers = { ["Content-Type"] = "application/json" },
+				Body = payload,
+			})
+			if code ~= 200 or type(body) ~= "string" then
+				return { status = "NETWORK", message = "check HTTP " .. tostring(code or "?") }
+			end
+			local ok, responseData = pcall(function()
+				return HttpService:JSONDecode(body)
+			end)
+			if not ok or type(responseData) ~= "table" then
+				return { status = "NETWORK", message = "bad check JSON" }
+			end
+			if responseData.status == "VALID" and responseData.keyData then
+				lp_key = key
+				local timeLeft = responseData.keyData.expire
+				if type(timeLeft) == "number" then
+					timeLeft = timeLeft - os.time()
+					if timeLeft < 0 then
+						timeLeft = 0
+					end
+				end
+				return {
+					status = "VALID",
+					message = responseData.message,
+					data = {
+						keyExecutions = responseData.keyData.keyExecutions,
+						scriptExecutions = responseData.keyData.scriptExecutions,
+						note = responseData.keyData.note,
+						expire = timeLeft,
+						premium = responseData.keyData.premium,
+						discordId = responseData.keyData.discordId,
+						discordUsername = responseData.keyData.discordUsername,
+					},
+				}
+			end
+			return {
+				status = responseData.status or "INVALID",
+				message = responseData.message or "",
+			}
+		end,
+	}
+end
+
+local function downloadSdkSource()
+	-- sdk.luaprot.net often does not resolve; try anyway, then ignore and use embedded SDK.
+	local urls = {
+		"https://sdk.luaprot.net/",
+		"https://sdk.luaprot.net",
+	}
+	local log = {}
+	local function tryBody(body, label)
+		if type(body) == "string" and #body >= 64 then
+			return body
+		end
+		if type(body) == "string" and #body > 0 then
+			log[#log + 1] = label .. " (" .. #body .. "b)"
+		else
+			log[#log + 1] = label .. " (empty)"
+		end
+		return nil
+	end
+
+	for _, url in ipairs(urls) do
+		local body, code = httpFetch(url)
+		local got = tryBody(body, "fetch:" .. tostring(code or "?"))
+		if got then
+			return got
+		end
+	end
+
+	error("Could not download SDK — " .. table.concat(log, ", "))
+end
+
 bindLuaProtHttp()
 
 local DISCORD_INVITE = "https://discord.gg/PMYBkah2Kq"
@@ -44,7 +278,7 @@ local Games = {
 	{ Id = 6726637224, Place = 71600459831333, Name = "Street Life Remastered", Script = "38051361310081996139", Playing = 2798 },
 	{ Id = 113491250, Place = 292439477, Name = "Phantom Forces", Script = "69023828772129730861", Playing = 2519 },
 	{ Id = 9807649116, Place = 102837194624695, Name = "Tactical: Swat Simulator", Script = "43582573096609583474", Playing = 2045 },
-	{ Id = 807930589, Place = 2317712696, Name = "The Wild West", Script = nil, Playing = 1632 },
+	{ Id = 807930589, Place = 2317712696, Name = "The Wild West", Script = "13746182053885141707", Playing = 1632 },
 	{ Id = 3258873704, Place = 8542259458, Name = "SkyWars", Script = "81982446223044293233", Playing = 952 },
 	{ Id = 5200655965, Place = 15092647980, Name = "Project Smash", Script = "05018654462611029174", Playing = 693 },
 	{ Id = 97314177, Place = 221718525, Name = "Ninja Tycoon", Script = "89066052075251198843", Playing = 623 },
@@ -78,22 +312,20 @@ end
 
 local function loadLuaProtSdk()
 	if not bindLuaProtHttp() then
-		return false, "Executor missing HTTP request (syn.request / request / http_request)"
+		return false, "No HTTP: executor needs syn.request, request, or http_request"
 	end
 	local ok, sdkOrErr = pcall(function()
-		local src = game:HttpGet("https://sdk.luaprot.net/")
-		if type(src) ~= "string" or #src < 64 then
-			error("SDK download failed or was empty")
+		local dlOk, src = pcall(downloadSdkSource)
+		if dlOk and type(src) == "string" then
+			local chunk, compileErr = loadstring(src)
+			if chunk then
+				local instance = chunk()
+				if type(instance) == "table" then
+					return instance
+				end
+			end
 		end
-		local chunk, compileErr = loadstring(src)
-		if not chunk then
-			error(compileErr or "SDK compile error")
-		end
-		local instance = chunk()
-		if type(instance) ~= "table" then
-			error("LuaProt SDK did not initialize (check executor HTTP support)")
-		end
-		return instance
+		return createEmbeddedLuaProtSdk()
 	end)
 	if not ok then
 		return false, tostring(sdkOrErr)
