@@ -735,7 +735,7 @@ else
     Library.IsMobile = (Library.DevicePlatform == Enum.Platform.Android or Library.DevicePlatform == Enum.Platform.IOS)
 end
 
-Library.MinSize = ternary(Library.IsMobile, Vector2.new(550, 200), Vector2.new(550, 300))
+Library.MinSize = ternary(Library.IsMobile, Vector2.new(500, 200), Vector2.new(500, 300))
 
 --// DPI Functions \\--
 local function ApplyDPIScale(Position)
@@ -875,7 +875,7 @@ end
 function Library:SetDPIScale(value)
     assert(type(value) == "number", "Expected type number for DPI scale but got " .. typeof(value))
     DPIScale = value / 100
-    Library.MinSize = ternary(Library.IsMobile, Vector2.new(550, 200), Vector2.new(550, 300)) * DPIScale
+    Library.MinSize = ternary(Library.IsMobile, Vector2.new(500, 200), Vector2.new(500, 300)) * DPIScale
 end
 
 local function GetPlayersString()
@@ -5522,7 +5522,7 @@ function Library:CreateWindow(...)
     if type(Config.TabPadding) ~= 'number' then Config.TabPadding = 0 end
     if type(Config.MenuFadeTime) ~= 'number' then Config.MenuFadeTime = 0.2 end
 
-    if typeof(Config.Size) ~= 'UDim2' then Config.Size = UDim2.fromOffset(550, 650) end
+    if typeof(Config.Size) ~= 'UDim2' then Config.Size = UDim2.fromOffset(500, 600) end
     if typeof(Config.Position) ~= 'UDim2' then Config.Position = UDim2.fromOffset(175, 50) end
 
     if InputService.TouchEnabled then
