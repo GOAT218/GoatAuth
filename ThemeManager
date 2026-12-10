@@ -600,6 +600,14 @@ local ThemeManager = {} do
 		local theme = self.BuiltInThemes[self.DefaultTheme] and self.DefaultTheme or 'Halloween'
 		local content = isfile(self.Folder .. '/themes/default.txt') and readfile(self.Folder .. '/themes/default.txt')
 
+		-- Christmas season: every saved default is replaced once. Whatever is set as default afterwards is kept.
+		local seasonMarker = self.Folder .. '/christmas-default.txt'
+		if self.BuiltInThemes['Christmas'] and not isfile(seasonMarker) then
+			content = 'Christmas'
+			pcall(writefile, self.Folder .. '/themes/default.txt', content)
+			pcall(writefile, seasonMarker, 'applied')
+		end
+
 		local isDefault = true
 		if content then
 			if self.BuiltInThemes[content] then
