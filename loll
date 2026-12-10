@@ -231,7 +231,7 @@ local Library = {
     Black = Color3.new(0, 0, 0);
 
     Font = Enum.Font.Code,
-    FontSize = 14,
+    FontSize = 13,
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -3096,6 +3096,12 @@ do
             ZIndex = 8;
             Parent = ToggleOuter;
         });
+        local function FitToggleLabel()
+            local Width = Container.AbsoluteSize.X - ToggleOuter.AbsoluteSize.X - 10;
+            if Width > 0 then ToggleLabel.Size = UDim2.new(0, Width, 1, 0); end;
+        end;
+        Library:GiveSignal(Container:GetPropertyChangedSignal('AbsoluteSize'):Connect(FitToggleLabel));
+        FitToggleLabel();
         Library:OnHighlight(ToggleRegion, ToggleOuter,
             { BorderColor3 = 'AccentColor' },
             { BorderColor3 = 'Black' }
@@ -3360,6 +3366,16 @@ do
                 end)
             end;
         end);
+
+        local function FitSlider()
+            local Width = SliderInner.AbsoluteSize.X;
+            if Width > 0 then
+                Slider.MaxSize = Width;
+                Slider:Display();
+            end;
+        end;
+        Library:GiveSignal(SliderInner:GetPropertyChangedSignal('AbsoluteSize'):Connect(FitSlider));
+        FitSlider();
 
         Slider:Display();
         Groupbox:AddBlank(Info.BlankSize or 6);
