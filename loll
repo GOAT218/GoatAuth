@@ -732,7 +732,36 @@ else
     Library.IsMobile = (Library.DevicePlatform == Enum.Platform.Android or Library.DevicePlatform == Enum.Platform.IOS)
 end
 
-Library.MinSize = ternary(Library.IsMobile, Vector2.new(500, 200), Vector2.new(500, 300))
+Library.MinSize = ternary(Library.IsMobile, Vector2.new(320, 200), Vector2.new(500, 300))
+
+-- phones get a window that leaves room around it for the game and its touch controls
+function Library:FitMobileSize(Width, Height)
+    local Camera = workspace.CurrentCamera
+    local Viewport = Camera and Camera.ViewportSize or Vector2.new(800, 400)
+    return math.min(Width, 460, Viewport.X - 20), math.min(Height, 360, math.floor(Viewport.Y * 0.8))
+end
+
+-- A finger that lands on a control may be starting a scroll, so touch acts on release
+-- and only if it stayed put. Mouse clicks act straight away.
+function Library:ConnectTap(GuiObject, Callback)
+    return GuiObject.InputBegan:Connect(function(Input)
+        if Input.UserInputType ~= Enum.UserInputType.Touch then
+            Callback(Input)
+            return
+        end
+        local Start = Input.Position
+        local Scroller = GuiObject:FindFirstAncestorWhichIsA('ScrollingFrame')
+        local Canvas = Scroller and Scroller.CanvasPosition
+        local Ended
+        Ended = InputService.InputEnded:Connect(function(EndInput)
+            if EndInput ~= Input then return end
+            Ended:Disconnect()
+            if (EndInput.Position - Start).Magnitude > 10 then return end
+            if Scroller and (Scroller.CanvasPosition - Canvas).Magnitude > 4 then return end
+            Callback(Input)
+        end)
+    end)
+end
 
 --// DPI Functions \\--
 local function ApplyDPIScale(Position)
@@ -872,7 +901,7 @@ end
 function Library:SetDPIScale(value)
     assert(type(value) == "number", "Expected type number for DPI scale but got " .. typeof(value))
     DPIScale = value / 100
-    Library.MinSize = ternary(Library.IsMobile, Vector2.new(500, 200), Vector2.new(500, 300)) * DPIScale
+    Library.MinSize = ternary(Library.IsMobile, Vector2.new(320, 200), Vector2.new(500, 300)) * DPIScale
 end
 
 local function GetPlayersString()
@@ -2733,7 +2762,7 @@ do
                 return true
             end
 
-            Button.Outer.InputBegan:Connect(function(Input)
+            Library:ConnectTap(Button.Outer, function(Input)
                 if not ValidateClick(Input) then return end
  
                 if Button.Locked then return end
@@ -3141,7 +3170,7 @@ do
             Library:SafeCallback(Toggle.Changed, Toggle.Value);
             Library:UpdateDependencyBoxes();
         end;
-        ToggleRegion.InputBegan:Connect(function(Input)
+        Library:ConnectTap(ToggleRegion, function(Input)
             if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
 				local Pointer = Input.Position;
 				for _, Addon in next, Toggle.Addons do
@@ -3345,11 +3374,22 @@ do
                     end;
                 end
 
-                UpdateSlider(Input.Position.X)
+                local Touch = Input.UserInputType == Enum.UserInputType.Touch
+                local Start = Input.Position
+                local Scroller = Touch and SliderInner:FindFirstAncestorWhichIsA('ScrollingFrame') or nil
+                local Mode = Touch and 'waiting' or 'drag'
+
+                if not Touch then UpdateSlider(Input.Position.X) end
 
                 local ChangedConn = InputService.InputChanged:Connect(function(Change)
                     if Change.UserInputType == Enum.UserInputType.MouseMovement or Change == Input then
-                        UpdateSlider(Change.Position.X)
+                        if Mode == 'waiting' then
+                            local Delta = Change.Position - Start
+                            if Delta.Magnitude < 8 then return end
+                            Mode = math.abs(Delta.X) > math.abs(Delta.Y) and 'drag' or 'scroll'
+                            if Mode == 'drag' and Scroller then Scroller.ScrollingEnabled = false end
+                        end
+                        if Mode == 'drag' then UpdateSlider(Change.Position.X) end
                     end
                 end)
 
@@ -3358,6 +3398,8 @@ do
                     if EndInput == Input or EndInput.UserInputType == Enum.UserInputType.Touch then
                         ChangedConn:Disconnect()
                         EndedConn:Disconnect()
+                        if Mode == 'waiting' then UpdateSlider(Start.X) end
+                        if Scroller then Scroller.ScrollingEnabled = true end
                         Library:AttemptSave()
                     end
                 end)
@@ -3829,7 +3871,7 @@ do
             Library:SafeCallback(Dropdown.Changed, Dropdown.Value);
         end;
 
-        DropdownOuter.InputBegan:Connect(function(Input)
+        Library:ConnectTap(DropdownOuter, function(Input)
             if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
                 if not Library:CanUsePremium(Dropdown) then return end
                 if ListOuter.Visible then
@@ -5534,12 +5576,12 @@ function Library:CreateWindow(...)
     if typeof(Config.Size) ~= 'UDim2' then Config.Size = UDim2.fromOffset(500, 600) end
     if typeof(Config.Position) ~= 'UDim2' then Config.Position = UDim2.fromOffset(175, 50) end
 
-    if InputService.TouchEnabled then
+    if Library.IsMobile then
+        Config.Size = UDim2.fromOffset(Library:FitMobileSize(Config.Size.X.Offset, Config.Size.Y.Offset))
+        Config.Center = true
+    elseif InputService.TouchEnabled then
         local vp = workspace.CurrentCamera.ViewportSize
-        local maxWidth = math.min(Config.Size.X.Offset, vp.X - 20)
-      
-        local maxHeight = math.min(Config.Size.Y.Offset, vp.Y - 60)
-        Config.Size = UDim2.fromOffset(maxWidth, maxHeight)
+        Config.Size = UDim2.fromOffset(math.min(Config.Size.X.Offset, vp.X - 20), math.min(Config.Size.Y.Offset, vp.Y - 60))
     end
 
     if Config.Center then
@@ -5754,12 +5796,25 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'BackgroundColor';
     });
     TabBarInner.ClipsDescendants = true;
-    local TabArea = Library:Create('Frame', {
+    local TabArea = Library:Create('ScrollingFrame', {
         BackgroundTransparency = 1;
-        Position = UDim2.new(0, 4, 0, 4);
-        Size = UDim2.new(1, -8, 1, -8);
+        BorderSizePixel = 0;
+        Position = UDim2.new(0, 3, 0, 3);
+        Size = UDim2.new(1, -6, 1, -6);
+        CanvasSize = UDim2.fromOffset(0, 0);
+        AutomaticCanvasSize = Enum.AutomaticSize.X;
+        ScrollingDirection = Enum.ScrollingDirection.X;
+        ScrollBarThickness = 0;
         ZIndex = 1;
         Parent = TabBarInner;
+    });
+    -- room for the 1px borders of the tab buttons, which a scrolling frame would clip
+    Library:Create('UIPadding', {
+        PaddingTop = UDim.new(0, 1);
+        PaddingBottom = UDim.new(0, 1);
+        PaddingLeft = UDim.new(0, 1);
+        PaddingRight = UDim.new(0, 1);
+        Parent = TabArea;
     });
     local TabListLayout = Library:Create('UIListLayout', {
         Padding = UDim.new(0, Config.TabPadding);
@@ -6281,7 +6336,11 @@ function Library:CreateWindow(...)
 		if EnteringSidebar then
 			TopLayoutAppearance = { Size = Outer.Size }
 			local Viewport = workspace.CurrentCamera.ViewportSize
-			Outer.Size = UDim2.fromOffset(math.min(620, Viewport.X - 24), math.min(600, Viewport.Y - 60))
+			if Library.IsMobile then
+				Outer.Size = UDim2.fromOffset(Library:FitMobileSize(620, 600))
+			else
+				Outer.Size = UDim2.fromOffset(math.min(620, Viewport.X - 24), math.min(600, Viewport.Y - 60))
+			end
 		elseif LeavingSidebar and TopLayoutAppearance then
 			Outer.Size = TopLayoutAppearance.Size
 			TopLayoutAppearance = nil
@@ -6479,7 +6538,10 @@ function Library:CreateWindow(...)
             CanvasSize = UDim2.new(0, 0, 0, 0);
             BottomImage = '';
             TopImage = '';
-            ScrollBarThickness = 0;
+            Active = true;
+            ScrollingDirection = Enum.ScrollingDirection.Y;
+            ScrollBarThickness = Library.IsMobile and 3 or 0;
+            ScrollBarImageColor3 = Library.AccentColor;
             ZIndex = 2;
             Parent = TabFrame;
         });
@@ -6491,7 +6553,10 @@ function Library:CreateWindow(...)
             CanvasSize = UDim2.new(0, 0, 0, 0);
             BottomImage = '';
             TopImage = '';
-            ScrollBarThickness = 0;
+            Active = true;
+            ScrollingDirection = Enum.ScrollingDirection.Y;
+            ScrollBarThickness = Library.IsMobile and 3 or 0;
+            ScrollBarImageColor3 = Library.AccentColor;
             ZIndex = 2;
             Parent = TabFrame;
         });
@@ -6512,7 +6577,7 @@ function Library:CreateWindow(...)
         });
         for _, Side in next, { LeftSide, RightSide } do
             Side:WaitForChild('UIListLayout'):GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
-                Side.CanvasSize = UDim2.fromOffset(0, Side.UIListLayout.AbsoluteContentSize.Y);
+                Side.CanvasSize = UDim2.fromOffset(0, Side.UIListLayout.AbsoluteContentSize.Y + 2);
             end);
         end;
 
@@ -6642,7 +6707,9 @@ function Library:CreateWindow(...)
                     CanvasSize = UDim2.fromOffset(0, 0);
                     BottomImage = '';
                     TopImage = '';
-                    ScrollBarThickness = 0;
+                    ScrollingDirection = Enum.ScrollingDirection.Y;
+                    ScrollBarThickness = Library.IsMobile and 3 or 0;
+                    ScrollBarImageColor3 = Library.AccentColor;
                     ZIndex = 2;
                     Parent = TabFrame;
                 });
@@ -7035,6 +7102,7 @@ function Library:CreateWindow(...)
         local minH = Library.MinSize and Library.MinSize.Y or 420
         w = math.max(tonumber(w) or minW, minW)
         h = math.max(tonumber(h) or minH, minH)
+        if Library.IsMobile then w, h = Library:FitMobileSize(w, h) end
         Outer.Size = UDim2.fromOffset(w, h)
     end
 

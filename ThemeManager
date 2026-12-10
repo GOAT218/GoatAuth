@@ -152,11 +152,24 @@ local ThemeManager = {} do
 		local bulbColors = { rgb(232, 52, 62), rgb(255, 196, 61), rgb(62, 200, 105), rgb(70, 150, 255), rgb(255, 240, 214) }
 		local red, darkRed, gold = rgb(214, 40, 52), rgb(150, 22, 36), rgb(232, 184, 72)
 
+		-- everything hangs off one anchor in the top right corner, so phones can shrink it as a whole
+		local corner = Instance.new('Frame')
+		corner.Name = 'Garland'
+		corner.BackgroundTransparency = 1
+		corner.Position = UDim2.fromScale(1, 0)
+		corner.ZIndex = 43
+		corner.Parent = layer
+		if self.Library.IsMobile then
+			local scale = Instance.new('UIScale')
+			scale.Scale = 0.65
+			scale.Parent = corner
+		end
+
 		-- positions are measured from the top right corner, x counting leftwards as negative
 		local function frame(parent, x, y, width, height, color, zindex, round)
 			local object = Instance.new('Frame')
 			object.AnchorPoint = Vector2.new(0.5, 0.5)
-			object.Position = parent == layer and UDim2.new(1, x, 0, y) or UDim2.fromOffset(x, y)
+			object.Position = UDim2.fromOffset(x, y)
 			object.Size = UDim2.fromOffset(width, height)
 			object.BackgroundColor3 = color
 			object.BorderSizePixel = 0
@@ -172,7 +185,7 @@ local ThemeManager = {} do
 
 		local function line(from, to, thickness, color, zindex)
 			local delta = to - from
-			local object = frame(layer, (from.X + to.X) / 2, (from.Y + to.Y) / 2,
+			local object = frame(corner, (from.X + to.X) / 2, (from.Y + to.Y) / 2,
 				math.ceil(delta.Magnitude) + 1, thickness, color, zindex)
 			object.Rotation = math.deg(math.atan2(delta.Y, delta.X))
 		end
@@ -215,8 +228,8 @@ local ThemeManager = {} do
 		local function berries(t)
 			local at = point(t)
 			for index, offset in ipairs({ Vector2.new(-3, -1), Vector2.new(3, -2), Vector2.new(0, 4) }) do
-				frame(layer, at.X + offset.X, at.Y + offset.Y, 6, 6, index == 3 and darkRed or red, 46, true)
-				frame(layer, at.X + offset.X - 1, at.Y + offset.Y - 1, 2, 2, rgb(255, 190, 190), 47, true)
+				frame(corner, at.X + offset.X, at.Y + offset.Y, 6, 6, index == 3 and darkRed or red, 46, true)
+				frame(corner, at.X + offset.X - 1, at.Y + offset.Y - 1, 2, 2, rgb(255, 190, 190), 47, true)
 			end
 		end
 		berries(0.18)
@@ -227,13 +240,13 @@ local ThemeManager = {} do
 			local at = point(t)
 			local color = bulbColors[(index - 1) % #bulbColors + 1]
 			local x, y = at.X, at.Y + 9
-			local halo = frame(layer, x, y + 1, 24, 24, color, 47, true)
+			local halo = frame(corner, x, y + 1, 24, 24, color, 47, true)
 			halo.BackgroundTransparency = 0.9
-			local glow = frame(layer, x, y + 1, 15, 17, color, 47, true)
+			local glow = frame(corner, x, y + 1, 15, 17, color, 47, true)
 			glow.BackgroundTransparency = 0.7
-			frame(layer, x, y - 5, 5, 5, rgb(150, 150, 140), 49)
-			frame(layer, x, y + 2, 7, 11, color, 48, true)
-			frame(layer, x - 1.5, y, 2, 4, rgb(255, 255, 255), 49, true).BackgroundTransparency = 0.25
+			frame(corner, x, y - 5, 5, 5, rgb(150, 150, 140), 49)
+			frame(corner, x, y + 2, 7, 11, color, 48, true)
+			frame(corner, x - 1.5, y, 2, 4, rgb(255, 255, 255), 49, true).BackgroundTransparency = 0.25
 			glows[index] = { glow, halo }
 		end
 
@@ -243,7 +256,7 @@ local ThemeManager = {} do
 			local at = point(data.t)
 			local height = (data.length + 18) * 2
 			-- the holder is centred on the knot, so rotating it swings the bauble from there
-			local swing = frame(layer, at.X, at.Y, 20, height, data.color, 50)
+			local swing = frame(corner, at.X, at.Y, 20, height, data.color, 50)
 			swing.BackgroundTransparency = 1
 			local knot = height / 2
 			frame(swing, 10, knot + data.length / 2, 1, data.length, rgb(200, 200, 190), 50)
@@ -260,13 +273,13 @@ local ThemeManager = {} do
 		-- bow on the middle pin
 		local pin = point(0.5)
 		for side = -1, 1, 2 do
-			local tail = frame(layer, pin.X + side * 5, pin.Y + 11, 6, 20, darkRed, 54)
+			local tail = frame(corner, pin.X + side * 5, pin.Y + 11, 6, 20, darkRed, 54)
 			tail.Rotation = -side * 24
-			local loop = frame(layer, pin.X + side * 9, pin.Y - 2, 17, 11, red, 55, true)
+			local loop = frame(corner, pin.X + side * 9, pin.Y - 2, 17, 11, red, 55, true)
 			loop.Rotation = side * 18
-			frame(layer, pin.X + side * 10, pin.Y - 2, 8, 4, darkRed, 56, true).Rotation = side * 18
+			frame(corner, pin.X + side * 10, pin.Y - 2, 8, 4, darkRed, 56, true).Rotation = side * 18
 		end
-		frame(layer, pin.X, pin.Y, 8, 9, red, 57, true)
+		frame(corner, pin.X, pin.Y, 8, 9, red, 57, true)
 
 		local function twinkle(phase)
 			for index, pair in ipairs(glows) do
@@ -293,7 +306,7 @@ local ThemeManager = {} do
 		hat.Image = 'rbxassetid://83592850394470'
 		hat.ScaleType = Enum.ScaleType.Fit
 		hat.AnchorPoint = Vector2.new(0.5, 0.5)
-		hat.Size = UDim2.fromOffset(70, 70)
+		hat.Size = self.Library.IsMobile and UDim2.fromOffset(48, 48) or UDim2.fromOffset(70, 70)
 		hat.Rotation = -24
 		hat.ZIndex = 600
 		hat.Parent = self.Library.ScreenGui
@@ -371,6 +384,13 @@ local ThemeManager = {} do
 		image('Gift', 576222678, Vector2.new(0, 1), UDim2.new(0, 6, 1, -4), UDim2.fromOffset(44, 44), 0.2, 42)
 		local cane = image('CandyCane', 4527692028, Vector2.new(0, 1), UDim2.new(0, 42, 1, -4), UDim2.fromOffset(40, 40), 0.25, 42)
 		cane.Rotation = 12
+		if self.Library.IsMobile then
+			for _, name in ipairs({ 'Tree', 'Gift', 'CandyCane' }) do
+				local scale = Instance.new('UIScale')
+				scale.Scale = 0.6
+				scale.Parent = layer[name]
+			end
+		end
 
 		local flakes = {}
 		for index = 1, 14 do
@@ -1044,17 +1064,6 @@ local ThemeManager = {} do
 			end,
 		})
 		self:SetFont(savedFont)
-		UIGroup:AddSlider('SidebarAnimationSpeed', {
-			Text = 'Sidebar animation speed',
-			Default = 60,
-			Min = 5,
-			Max = 60,
-			Rounding = 0,
-			Suffix = ' ms x10',
-			Callback = function(value)
-				Window:SetSidebarAnimationSpeed(value / 100)
-			end,
-		})
 		UIGroup:AddToggle('ShowCustomCursor', {
 			Text = 'Custom cursor',
 			Default = true,
