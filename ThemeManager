@@ -144,10 +144,158 @@ local ThemeManager = {} do
 		if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
 	end
 
+	-- Light strand draped across the top of the window, hanging off the right side.
+	-- It lives outside the window because the window clips its own children.
+	function ThemeManager:CreateChristmasGarland(holder)
+		local overlay = Instance.new('Frame')
+		overlay.Name = 'ChristmasGarland'
+		overlay.BackgroundTransparency = 1
+		overlay.BorderSizePixel = 0
+		overlay.ZIndex = 12
+		overlay.Parent = self.Library.ScreenGui
+
+		local wireColor = Color3.fromRGB(38, 92, 58)
+		local bulbColors = {
+			Color3.fromRGB(232, 52, 62), Color3.fromRGB(255, 196, 61), Color3.fromRGB(62, 190, 100),
+			Color3.fromRGB(70, 150, 255), Color3.fromRGB(255, 240, 214),
+		}
+		local wires, bulbs = {}, {}
+
+		local function frame(color, zindex, round, parent)
+			local object = Instance.new('Frame')
+			object.BackgroundColor3 = color
+			object.BorderSizePixel = 0
+			object.ZIndex = zindex
+			if round then
+				local corner = Instance.new('UICorner')
+				corner.CornerRadius = UDim.new(1, 0)
+				corner.Parent = object
+			end
+			object.Parent = parent or overlay
+			return object
+		end
+
+		local function makeBulb(index)
+			local color = bulbColors[(index - 1) % #bulbColors + 1]
+			local root = frame(color, 13, false)
+			root.BackgroundTransparency = 1
+			root.AnchorPoint = Vector2.new(0.5, 0)
+			root.Size = UDim2.fromOffset(18, 18)
+			local glow = frame(color, 13, true, root)
+			glow.AnchorPoint = Vector2.new(0.5, 0.5)
+			glow.Position = UDim2.fromOffset(9, 9)
+			glow.Size = UDim2.fromOffset(18, 18)
+			glow.BackgroundTransparency = 0.78
+			local cap = frame(wireColor, 15, false, root)
+			cap.Position = UDim2.fromOffset(7, 0)
+			cap.Size = UDim2.fromOffset(4, 4)
+			local body = frame(color, 14, true, root)
+			body.Position = UDim2.fromOffset(5, 3)
+			body.Size = UDim2.fromOffset(8, 12)
+			return { Root = root, Glow = glow }
+		end
+
+		local function layout()
+			local width = holder.AbsoluteSize.X
+			if width < 60 then return end
+
+			local points = {}
+			local first, span = 24, (width - 24) / 3
+			for swag = 0, 2 do
+				for step = 0, 11 do
+					local t = step / 12
+					table.insert(points, Vector2.new(first + span * (swag + t), -27 + 48 * t * (1 - t)))
+				end
+			end
+			-- over the right corner, then down the outside edge
+			local a, b, c = Vector2.new(width, -27), Vector2.new(width + 20, -26), Vector2.new(width + 13, 24)
+			for step = 0, 9 do
+				local t = step / 10
+				table.insert(points, a:Lerp(b, t):Lerp(b:Lerp(c, t), t))
+			end
+			for step = 0, 24 do
+				local t = step / 24
+				table.insert(points, Vector2.new(c.X + math.sin(t * math.pi * 2) * 5, c.Y + 170 * t))
+			end
+
+			local travelled, bulbCount = 18, 0
+			for index = 1, #points - 1 do
+				local from, to = points[index], points[index + 1]
+				local delta = to - from
+				local wire = wires[index]
+				if not wire then
+					wire = frame(wireColor, 12, false)
+					wire.AnchorPoint = Vector2.new(0.5, 0.5)
+					wires[index] = wire
+				end
+				wire.Position = UDim2.fromOffset((from.X + to.X) / 2, (from.Y + to.Y) / 2)
+				wire.Size = UDim2.fromOffset(math.ceil(delta.Magnitude) + 1, 2)
+				wire.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+
+				travelled += delta.Magnitude
+				if travelled >= 28 then
+					travelled = 0
+					bulbCount += 1
+					bulbs[bulbCount] = bulbs[bulbCount] or makeBulb(bulbCount)
+					bulbs[bulbCount].Root.Position = UDim2.fromOffset(to.X, to.Y - 1)
+					bulbs[bulbCount].Root.Visible = true
+				end
+			end
+			for index = bulbCount + 1, #bulbs do
+				bulbs[index].Root.Visible = false
+			end
+		end
+
+		local hat = Instance.new('ImageLabel')
+		hat.Name = 'SantaHat'
+		hat.BackgroundTransparency = 1
+		hat.Image = 'rbxassetid://83592850394470'
+		hat.ScaleType = Enum.ScaleType.Fit
+		hat.AnchorPoint = Vector2.new(0.5, 0.5)
+		hat.Position = UDim2.fromOffset(14, -8)
+		hat.Size = UDim2.fromOffset(70, 70)
+		hat.Rotation = -24
+		hat.ZIndex = 600
+		hat.Parent = overlay
+
+		local enabled = true
+		local function sync()
+			overlay.AnchorPoint = holder.AnchorPoint
+			overlay.Position = holder.Position
+			overlay.Size = holder.Size
+			overlay.Visible = enabled and holder.Visible and holder.GroupTransparency < 0.5
+		end
+
+		local function watch(property, callback)
+			local connection = holder:GetPropertyChangedSignal(property):Connect(callback)
+			if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
+		end
+		for _, property in ipairs({ 'AnchorPoint', 'Position', 'Size', 'Visible', 'GroupTransparency' }) do
+			watch(property, sync)
+		end
+		watch('AbsoluteSize', layout)
+		sync()
+		layout()
+
+		return {
+			SetEnabled = function(value)
+				enabled = value
+				sync()
+			end,
+			Twinkle = function(phase)
+				if not overlay.Visible then return end
+				for index, bulb in ipairs(bulbs) do
+					bulb.Glow.BackgroundTransparency = (index + phase) % 2 == 0 and 0.68 or 0.93
+				end
+			end,
+		}
+	end
+
 	function ThemeManager:SetChristmasDecorations(enabled)
 		enabled = enabled == true
 		if self.ChristmasLayer then
 			self.ChristmasLayer.Visible = enabled
+			self.ChristmasGarland.SetEnabled(enabled)
 			return
 		end
 		if not enabled then return end
@@ -186,11 +334,10 @@ local ThemeManager = {} do
 		snow.ZIndex = 41
 		snow.Parent = layer
 
-		-- string lights along the top, hat on the corner, presents and tree at the bottom
-		local lights = image('Lights', 12098458938, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, -22), UDim2.new(1, 0, 0, 96), 0.1, 42)
-		lights.ScaleType = Enum.ScaleType.Stretch
-		local hat = image('SantaHat', 83592850394470, Vector2.new(0.5, 0.5), UDim2.fromOffset(18, 4), UDim2.fromOffset(86, 86), 0, 20000)
-		hat.Rotation = -24
+		local garland = self:CreateChristmasGarland(holder)
+		self.ChristmasGarland = garland
+
+		-- presents and tree at the bottom
 		image('Tree', 102517715549136, Vector2.new(1, 1), UDim2.new(1, -4, 1, -2), UDim2.fromOffset(92, 92), 0.3, 42)
 		image('Gift', 576222678, Vector2.new(0, 1), UDim2.new(0, 6, 1, -4), UDim2.fromOffset(44, 44), 0.2, 42)
 		local cane = image('CandyCane', 4527692028, Vector2.new(0, 1), UDim2.new(0, 42, 1, -4), UDim2.fromOffset(40, 40), 0.25, 42)
@@ -211,11 +358,14 @@ local ThemeManager = {} do
 			})
 		end
 
-		local elapsed = 0
+		local elapsed, phase = 0, 0
 		local connection = RunService.RenderStepped:Connect(function(delta)
 			if not (layer.Parent and layer.Visible and holder.Visible) then return end
 			elapsed += delta
-			lights.ImageTransparency = 0.05 + math.abs(math.sin(elapsed * 1.6)) * 0.2
+			if math.floor(elapsed * 2) ~= phase then
+				phase = math.floor(elapsed * 2)
+				garland.Twinkle(phase)
+			end
 			for _, item in ipairs(flakes) do
 				local y = (item.StartY + elapsed * item.Speed) % 1.1 - 0.05
 				item.Object.Position = UDim2.new(item.StartX, math.sin(elapsed + item.Phase) * item.Drift, y, 0)
@@ -715,8 +865,7 @@ local ThemeManager = {} do
 				Parent = Overlay;
 			})
 			Library:AddToRegistry(Panel, { BackgroundColor3 = 'BackgroundColor'; BorderColor3 = 'OutlineColor' })
-			Library:Create('UICorner', { CornerRadius = UDim.new(0, 10); Parent = Panel })
-			local PanelStroke = Library:Create('UIStroke', {
+			local PanelStroke = Library:Create('UIStroke', { LineJoinMode = Enum.LineJoinMode.Miter;
 				Color = Library.AccentColor;
 				Transparency = 0.35;
 				Thickness = 1;
@@ -801,8 +950,7 @@ local ThemeManager = {} do
 					BorderColor3 = 'OutlineColor';
 					TextColor3 = 'FontColor';
 				})
-				Library:Create('UICorner', { CornerRadius = UDim.new(0, 6); Parent = Button })
-				local Stroke = Library:Create('UIStroke', {
+				local Stroke = Library:Create('UIStroke', { LineJoinMode = Enum.LineJoinMode.Miter;
 					Color = Library.AccentColor;
 					Transparency = 1;
 					Thickness = 1.5;
