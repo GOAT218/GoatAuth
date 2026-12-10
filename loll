@@ -387,8 +387,7 @@ function Library:ShowPremiumPrompt(FeatureName)
 		Parent = Overlay;
 	})
 	self:AddToRegistry(Panel, { BackgroundColor3 = 'BackgroundColor'; BorderColor3 = 'OutlineColor' })
-	self:Create('UICorner', { CornerRadius = UDim.new(0, 10); Parent = Panel })
-	local Stroke = self:Create('UIStroke', { Color = self.AccentColor; Transparency = 0.3; Thickness = 1; Parent = Panel })
+	local Stroke = self:Create('UIStroke', { LineJoinMode = Enum.LineJoinMode.Miter; Color = self.AccentColor; Transparency = 0.3; Thickness = 1; Parent = Panel })
 	self:AddToRegistry(Stroke, { Color = 'AccentColor' })
 	local Title = self:CreateLabel({
 		Position = UDim2.fromOffset(20, 18); Size = UDim2.new(1, -40, 0, 28);
@@ -412,7 +411,6 @@ function Library:ShowPremiumPrompt(FeatureName)
 			ZIndex = 952; Parent = Panel;
 		})
 		self:AddToRegistry(Button, { BackgroundColor3 = 'MainColor'; BorderColor3 = 'OutlineColor'; TextColor3 = 'FontColor' })
-		self:Create('UICorner', { CornerRadius = UDim.new(0, 6); Parent = Button })
 		self:GiveSignal(Button.Activated:Connect(Callback))
 		return Button
 	end
@@ -462,7 +460,6 @@ function Library:MarkPremium(Control, FeatureName)
 			ZIndex = 10;
 			Parent = Control.PremiumLabel;
 		})
-		self:Create('UICorner', { CornerRadius = UDim.new(0, 5); Parent = Badge })
 		self:Create('TextLabel', {
 			BackgroundTransparency = 1;
 			Font = Enum.Font.GothamBold;
@@ -1021,7 +1018,7 @@ function Library:MakeDraggable(Instance, Cutoff, IsWindow)
                                 Parent = ScreenGui
                             })
                          
-                            local stroke = Library:Create("UIStroke", {
+                            local stroke = Library:Create("UIStroke", { LineJoinMode = Enum.LineJoinMode.Miter;
                                 Color = Library.AccentColor,
                                 Thickness = 1,
                                 ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -3459,7 +3456,6 @@ do
                     ZIndex = 10;
                     Parent = TitleParent;
                 })
-                Library:Create('UICorner', { CornerRadius = UDim.new(0, 5); Parent = Badge })
                 Library:Create('TextLabel', {
                     BackgroundTransparency = 1;
                     Font = Enum.Font.GothamBold;
@@ -4376,7 +4372,6 @@ do
                     ZIndex = 7;
                     Parent = Scroll;
                 });
-                Library:Create('UICorner', { CornerRadius = UDim.new(0, 5); Parent = Frame; });
 
                 local Inner = Library:Create('Frame', {
                     BackgroundColor3 = Library.MainColor;
@@ -4386,10 +4381,9 @@ do
                     ZIndex = 7;
                     Parent = Frame;
                 });
-                Library:Create('UICorner', { CornerRadius = UDim.new(0, 5); Parent = Inner; });
                 Library:AddToRegistry(Inner, { BackgroundColor3 = 'MainColor'; });
 
-                local Stroke = Library:Create('UIStroke', {
+                local Stroke = Library:Create('UIStroke', { LineJoinMode = Enum.LineJoinMode.Miter;
                     ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
                     Color = Library.OutlineColor;
                     Thickness = 1;
@@ -4456,7 +4450,6 @@ do
                         ZIndex = 11;
                         Parent = Frame;
                     });
-                    Library:Create('UICorner', { CornerRadius = UDim.new(0, 5); Parent = FavoriteButton; });
                     Library:AddToRegistry(FavoriteButton, {
                         BackgroundColor3 = 'BackgroundColor';
                         TextColor3 = 'FontColor';
@@ -5570,7 +5563,6 @@ function Library:CreateWindow(...)
         Parent = ScreenGui;
     });
     Library:MakeDraggable(Outer, 25, true);
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 10); Parent = Outer; });
     -- 3-layer soft shadow (default layer 3)
     local ShadowHolder = Library:Create('Frame', {
         AnchorPoint = Outer.AnchorPoint,
@@ -5657,7 +5649,6 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'MainColor';
         BorderColor3 = 'OutlineColor';
     });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 10); Parent = Inner; });
     Outer.ClipsDescendants = true;
     Inner.ClipsDescendants = true;
     local WindowLabel = Library:CreateLabel({
@@ -5750,7 +5741,6 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'BackgroundColor';
         BorderColor3 = 'OutlineColor';
     });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 8); Parent = TabBarOuter; });
     TabBarOuter.ClipsDescendants = true;
     local TabBarInner = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
@@ -5763,7 +5753,6 @@ function Library:CreateWindow(...)
     Library:AddToRegistry(TabBarInner, {
         BackgroundColor3 = 'BackgroundColor';
     });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 8); Parent = TabBarInner; });
     TabBarInner.ClipsDescendants = true;
     local TabArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
@@ -5798,7 +5787,6 @@ function Library:CreateWindow(...)
 		BackgroundColor3 = 'BackgroundColor';
 		BorderColor3 = 'OutlineColor';
 	});
-	Library:Create('UICorner', { CornerRadius = UDim.new(0, 8); Parent = SidebarOuter; });
 	local SidebarLogo = Library:Create('ImageLabel', {
 		Name = 'SidebarLogo';
 		BackgroundTransparency = 1;
@@ -5882,8 +5870,7 @@ function Library:CreateWindow(...)
 			ZIndex = 75;
 			Parent = SidebarLanguageBar;
 		});
-		Library:Create('UICorner', { CornerRadius = UDim.new(0, 4); Parent = Button; });
-		local Stroke = Library:Create('UIStroke', {
+		local Stroke = Library:Create('UIStroke', { LineJoinMode = Enum.LineJoinMode.Miter;
 			Color = Color3.new(1, 1, 1);
 			Thickness = 1;
 			Transparency = 1;
@@ -5936,7 +5923,6 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'BackgroundColor';
         BorderColor3 = 'OutlineColor';
     });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 8); Parent = MainSectionOuter; });
     MainSectionOuter.ClipsDescendants = true;
     local MainSectionInner = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
@@ -5950,7 +5936,6 @@ function Library:CreateWindow(...)
     Library:AddToRegistry(MainSectionInner, {
         BackgroundColor3 = 'BackgroundColor';
     });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 8); Parent = MainSectionInner; });
     MainSectionInner.ClipsDescendants = true;
     local TabContainer = Library:Create('Frame', {
         BackgroundColor3 = Library.MainColor;
@@ -5964,7 +5949,6 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'MainColor';
         BorderColor3 = 'OutlineColor';
     });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 8); Parent = TabContainer; });
     TabContainer.ClipsDescendants = true;
 
     local BackgroundImage = Library:Create('ImageLabel', {
@@ -6181,6 +6165,8 @@ function Library:CreateWindow(...)
 	local WindowLayoutBase
 	local TopLayoutAppearance
 	local ShadowImages = { ShadowImage, ShadowImageOuter, ShadowImageFar }
+	-- sharp window edges: the soft halo is switched off
+	for _, Image in ipairs(ShadowImages) do Image.Visible = false end
 	local BaseShadowAppearance = {}
 	for _, Image in ipairs(ShadowImages) do
 		BaseShadowAppearance[Image] = {
@@ -6572,7 +6558,6 @@ function Library:CreateWindow(...)
                 BackgroundColor3 = 'BackgroundColor';
                 BorderColor3 = 'OutlineColor';
             });
-            Library:Create('UICorner', { CornerRadius = UDim.new(0, 6); Parent = BoxOuter; });
             BoxOuter.ClipsDescendants = true;
             local BoxInner = Library:Create('Frame', {
                 BackgroundColor3 = Library.BackgroundColor;
@@ -6585,7 +6570,6 @@ function Library:CreateWindow(...)
             Library:AddToRegistry(BoxInner, {
                 BackgroundColor3 = 'BackgroundColor';
             });
-            Library:Create('UICorner', { CornerRadius = UDim.new(0, 6); Parent = BoxInner; });
             BoxInner.ClipsDescendants = true;
             local Highlight = Library:Create('Frame', {
                 BackgroundColor3 = Library.AccentColor;
