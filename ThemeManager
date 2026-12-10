@@ -51,9 +51,10 @@ end
 local ThemeManager = {} do
 	local ThemeFields = { 'FontColor', 'MainColor', 'AccentColor', 'BackgroundColor', 'OutlineColor' }
 	ThemeManager.Folder = 'LinoriaLibSettings'
-	ThemeManager.DefaultTheme = 'Halloween'
+	ThemeManager.DefaultTheme = 'Christmas'
 
 	ThemeManager.Library = nil
+	ThemeManager.SeasonTheme = 'Christmas'
 	ThemeManager.BuiltInThemes = {
 		['Elite Zone'] = { 1, { FontColor = 'ffffff', MainColor = '181818', AccentColor = '858586', BackgroundColor = '141414', OutlineColor = '1f1f1f' } },
 		['UE'] = { 2, { FontColor = 'ffffff', MainColor = '181818', AccentColor = '4777b6', BackgroundColor = '141414', OutlineColor = '1f1f1f' } },
@@ -61,6 +62,7 @@ local ThemeManager = {} do
 		['Obsidian'] = { 31, { FontColor = 'ffffff', MainColor = '0a0a0a', AccentColor = '00ff88', BackgroundColor = '050505', OutlineColor = '1a1a1a' } },
 		['UwUWare'] = { 32, { FontColor = 'ffffff', MainColor = '181818', AccentColor = 'f9a9d4', BackgroundColor = '181818', OutlineColor = '181818' } },
 		['Halloween'] = { 33, { FontColor = 'f1ebe1', MainColor = '140f0d', AccentColor = 'ff6900', BackgroundColor = '0e0c0c', OutlineColor = '1f1f1f' } },
+		['Christmas'] = { 34, { FontColor = 'f4f7f5', MainColor = '10201a', AccentColor = 'e0333c', BackgroundColor = '0a1511', OutlineColor = '1e3a2e' } },
 		['Midnight Sakura'] = { 0, { FontColor = 'f7efff', MainColor = '121020', AccentColor = 'ff6fb5', BackgroundColor = '090814', OutlineColor = '29213d' } },
 	}
 
@@ -137,6 +139,87 @@ local ThemeManager = {} do
 				item.Object.Position = UDim2.new(item.X, math.sin(wave * 0.7) * 18, item.Y, math.sin(wave) * 10)
 				item.Object.Rotation = math.sin(wave * 1.8) * 18
 				item.Object.ImageTransparency = 0.05 + math.abs(math.sin(wave * 2.4)) * 0.28
+			end
+		end)
+		if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
+	end
+
+	function ThemeManager:SetChristmasDecorations(enabled)
+		enabled = enabled == true
+		if self.ChristmasLayer then
+			self.ChristmasLayer.Visible = enabled
+			return
+		end
+		if not enabled then return end
+
+		local holder = self.Library and self.Library.Window and self.Library.Window.Holder
+		if not holder then return end
+
+		local layer = Instance.new('Frame')
+		layer.Name = 'ChristmasThemeLayer'
+		layer.BackgroundTransparency = 1
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.ZIndex = 40
+		layer.Parent = holder
+		self.ChristmasLayer = layer
+
+		local function image(name, id, anchor, position, size, transparency, zindex, parent)
+			local object = Instance.new('ImageLabel')
+			object.Name = name
+			object.BackgroundTransparency = 1
+			object.Image = 'rbxassetid://' .. id
+			object.AnchorPoint = anchor
+			object.Position = position
+			object.Size = size
+			object.ImageTransparency = transparency
+			object.ScaleType = Enum.ScaleType.Fit
+			object.ZIndex = zindex
+			object.Parent = parent or layer
+			return object
+		end
+
+		local snow = Instance.new('Frame')
+		snow.Name = 'Snow'
+		snow.BackgroundTransparency = 1
+		snow.Size = UDim2.fromScale(1, 1)
+		snow.ClipsDescendants = true
+		snow.ZIndex = 41
+		snow.Parent = layer
+
+		-- string lights along the top, hat on the corner, presents and tree at the bottom
+		local lights = image('Lights', 12098458938, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, -22), UDim2.new(1, 0, 0, 96), 0.1, 42)
+		lights.ScaleType = Enum.ScaleType.Stretch
+		local hat = image('SantaHat', 83592850394470, Vector2.new(0.5, 0.5), UDim2.fromOffset(18, 4), UDim2.fromOffset(86, 86), 0, 20000)
+		hat.Rotation = -24
+		image('Tree', 102517715549136, Vector2.new(1, 1), UDim2.new(1, -4, 1, -2), UDim2.fromOffset(92, 92), 0.3, 42)
+		image('Gift', 576222678, Vector2.new(0, 1), UDim2.new(0, 6, 1, -4), UDim2.fromOffset(44, 44), 0.2, 42)
+		local cane = image('CandyCane', 4527692028, Vector2.new(0, 1), UDim2.new(0, 42, 1, -4), UDim2.fromOffset(40, 40), 0.25, 42)
+		cane.Rotation = 12
+
+		local flakes = {}
+		for index = 1, 14 do
+			local flakeSize = 13 + (index % 4) * 4
+			local flake = image('Snowflake' .. index, 512526828, Vector2.new(0.5, 0.5), UDim2.new(0, 0, -0.1, 0),
+				UDim2.fromOffset(flakeSize, flakeSize), 0.05 + (index % 3) * 0.18, 41, snow)
+			table.insert(flakes, {
+				Object = flake,
+				StartX = ((index * 37) % 100) / 100,
+				StartY = ((index * 61) % 100) / 100,
+				Speed = 0.03 + (index % 5) * 0.012,
+				Drift = 6 + (index % 4) * 5,
+				Phase = index * 0.91,
+			})
+		end
+
+		local elapsed = 0
+		local connection = RunService.RenderStepped:Connect(function(delta)
+			if not (layer.Parent and layer.Visible and holder.Visible) then return end
+			elapsed += delta
+			lights.ImageTransparency = 0.05 + math.abs(math.sin(elapsed * 1.6)) * 0.2
+			for _, item in ipairs(flakes) do
+				local y = (item.StartY + elapsed * item.Speed) % 1.1 - 0.05
+				item.Object.Position = UDim2.new(item.StartX, math.sin(elapsed + item.Phase) * item.Drift, y, 0)
+				item.Object.Rotation = (elapsed * 30 + item.Phase * 50) % 360
 			end
 		end)
 		if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
@@ -270,6 +353,7 @@ local ThemeManager = {} do
 
 		self:SetHalloweenDecorations(theme == 'Halloween')
 		self:SetSakuraDecorations(theme == 'Midnight Sakura')
+		self:SetChristmasDecorations(theme == 'Christmas')
 
 		local scheme = data[2]
 		for idx, col in next, customThemeData or scheme do
@@ -390,7 +474,17 @@ local ThemeManager = {} do
 		return out
 	end
 
+	function ThemeManager:ApplySeason()
+		if self.SeasonTheme ~= 'Christmas' then return end
+		self.BuiltInThemes.Christmas = self.BuiltInThemes.Christmas
+			or { 34, { FontColor = 'f4f7f5', MainColor = '10201a', AccentColor = 'e0333c', BackgroundColor = '0a1511', OutlineColor = '1e3a2e' } }
+		if self.DefaultTheme == 'Halloween' then
+			self.DefaultTheme = 'Christmas'
+		end
+	end
+
 	function ThemeManager:CreateThemeManager(groupbox)
+		self:ApplySeason()
 		groupbox:AddLabel('Background color'):AddColorPicker('BackgroundColor', { Default = self.Library.BackgroundColor });
 		groupbox:AddLabel('Main color'):AddColorPicker('MainColor', { Default = self.Library.MainColor });
 		groupbox:AddLabel('Accent color'):AddColorPicker('AccentColor', { Default = self.Library.AccentColor });
