@@ -63,6 +63,7 @@ local ThemeManager = {} do
 		['UwUWare'] = { 32, { FontColor = 'ffffff', MainColor = '181818', AccentColor = 'f9a9d4', BackgroundColor = '181818', OutlineColor = '181818' } },
 		['Halloween'] = { 33, { FontColor = 'f1ebe1', MainColor = '140f0d', AccentColor = 'ff6900', BackgroundColor = '0e0c0c', OutlineColor = '1f1f1f' } },
 		['Christmas'] = { 34, { FontColor = 'f4f7f5', MainColor = '10201a', AccentColor = 'e0333c', BackgroundColor = '0a1511', OutlineColor = '1e3a2e' } },
+		['Experimental'] = { 35, { FontColor = 'ffffff', MainColor = '232323', AccentColor = 'd47ad8', BackgroundColor = '1e1e1e', OutlineColor = '323232' } },
 		['Midnight Sakura'] = { 0, { FontColor = 'f7efff', MainColor = '121020', AccentColor = 'ff6fb5', BackgroundColor = '090814', OutlineColor = '29213d' } },
 	}
 
@@ -554,6 +555,9 @@ local ThemeManager = {} do
 		self:SetHalloweenDecorations(theme == 'Halloween')
 		self:SetSakuraDecorations(theme == 'Midnight Sakura')
 		self:SetChristmasDecorations(theme == 'Christmas')
+		if self.Library.SetTitleAlignment then
+			self.Library:SetTitleAlignment(theme == 'Experimental' and 'Left' or 'Center')
+		end
 
 		local scheme = data[2]
 		for idx, col in next, customThemeData or scheme do
@@ -682,6 +686,12 @@ local ThemeManager = {} do
 		return out
 	end
 
+	-- scripts trim the built in list, so themes added later are put back here
+	function ThemeManager:RestoreThemes()
+		self.BuiltInThemes.Experimental = self.BuiltInThemes.Experimental
+			or { 35, { FontColor = 'ffffff', MainColor = '232323', AccentColor = 'd47ad8', BackgroundColor = '1e1e1e', OutlineColor = '323232' } }
+	end
+
 	function ThemeManager:ApplySeason()
 		if self.SeasonTheme ~= 'Christmas' then return end
 		self.BuiltInThemes.Christmas = self.BuiltInThemes.Christmas
@@ -692,6 +702,7 @@ local ThemeManager = {} do
 	end
 
 	function ThemeManager:CreateThemeManager(groupbox)
+		self:RestoreThemes()
 		self:ApplySeason()
 		groupbox:AddLabel('Background color'):AddColorPicker('BackgroundColor', { Default = self.Library.BackgroundColor });
 		groupbox:AddLabel('Main color'):AddColorPicker('MainColor', { Default = self.Library.MainColor });

@@ -1027,6 +1027,29 @@ function Library:AddTopGlow(Line, SheenZIndex)
     });
 end;
 
+-- Window and group box titles, so a theme can move them to the left
+Library.TitleAlignment = 'Center'
+Library.SectionTitles = {}
+
+local function AlignTitle(Entry)
+    local Left = Library.TitleAlignment == 'Left'
+    Entry.Label.TextXAlignment = Left and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+    Entry.Padding.PaddingLeft = UDim.new(0, Left and 6 or 0)
+end
+
+function Library:RegisterTitle(Label)
+    local Entry = { Label = Label; Padding = Library:Create('UIPadding', { Parent = Label }) }
+    table.insert(Library.SectionTitles, Entry)
+    AlignTitle(Entry)
+end;
+
+function Library:SetTitleAlignment(Alignment)
+    Library.TitleAlignment = Alignment == 'Left' and 'Left' or 'Center'
+    for _, Entry in ipairs(Library.SectionTitles) do
+        AlignTitle(Entry)
+    end
+end;
+
 function Library:CreateLabel(Properties, IsHud)
     local _Instance = Library:Create('TextLabel', {
         BackgroundTransparency = 1;
@@ -5749,6 +5772,7 @@ function Library:CreateWindow(...)
         ZIndex = 1;
         Parent = Inner;
     });
+    Library:RegisterTitle(WindowLabel);
     local AddedTitleText = type(Config.AddedTitle) == 'string' and Config.AddedTitle
         or (type(Config.GameName) == 'string' and Config.GameName or '')
     local AddedTitleColor = typeof(Config.AddedTitleColor) == 'Color3' and Config.AddedTitleColor
@@ -6703,6 +6727,7 @@ function Library:CreateWindow(...)
                 ZIndex = 5;
                 Parent = BoxInner;
             });
+            Library:RegisterTitle(GroupboxLabel);
             local Container = Library:Create('Frame', {
                 BackgroundTransparency = 1;
                 Position = UDim2.new(0, 4, 0, 20);
