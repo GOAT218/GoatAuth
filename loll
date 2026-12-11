@@ -1323,36 +1323,49 @@ function Library:BindResizeHandleGhost(clipInst, circleInst, getSize, setSize, o
 end
 
 function Library:AddToolTip(InfoStr, HoverInstance)
-    local X, Y = Library:GetTextBounds(InfoStr, Library.Font, Library.FontSize);
-    local Tooltip = Library:Create('Frame', {
-        BackgroundColor3 = Library.MainColor,
-        BorderColor3 = Library.OutlineColor,
+    -- built on the first hover and destroyed with its owner, so lists that are rebuilt do not pile up tooltips
+    local Tooltip
 
-        Size = UDim2.fromOffset(X + 5, Y + 4),
-        ZIndex = 100,
-        Parent = Library.ScreenGui,
+    local function Build()
+        local X, Y = Library:GetTextBounds(InfoStr, Library.Font, Library.FontSize);
+        Tooltip = Library:Create('Frame', {
+            BackgroundColor3 = Library.MainColor,
+            BorderColor3 = Library.OutlineColor,
 
-        Visible = false,
-    })
+            Size = UDim2.fromOffset(X + 5, Y + 4),
+            ZIndex = 100,
+            Parent = Library.ScreenGui,
 
-    local Label = Library:CreateLabel({
-        Position = UDim2.fromOffset(3, 1),
-        Size = UDim2.fromOffset(X, Y);
-        TextSize = Library.FontSize;
-        Text = InfoStr,
-        TextColor3 = Library.FontColor,
-        TextXAlignment = Enum.TextXAlignment.Left;
-        ZIndex = Tooltip.ZIndex + 1,
+            Visible = false,
+        })
 
-        Parent = Tooltip;
-    });
-    Library:AddToRegistry(Tooltip, {
-        BackgroundColor3 = 'MainColor';
-        BorderColor3 = 'OutlineColor';
-    });
-    Library:AddToRegistry(Label, {
-        TextColor3 = 'FontColor',
-    });
+        local Label = Library:CreateLabel({
+            Position = UDim2.fromOffset(3, 1),
+            Size = UDim2.fromOffset(X, Y);
+            TextSize = Library.FontSize;
+            Text = InfoStr,
+            TextColor3 = Library.FontColor,
+            TextXAlignment = Enum.TextXAlignment.Left;
+            ZIndex = Tooltip.ZIndex + 1,
+
+            Parent = Tooltip;
+        });
+        Library:AddToRegistry(Tooltip, {
+            BackgroundColor3 = 'MainColor';
+            BorderColor3 = 'OutlineColor';
+        });
+        Library:AddToRegistry(Label, {
+            TextColor3 = 'FontColor',
+        });
+    end
+
+    HoverInstance.Destroying:Connect(function()
+        if Tooltip then
+            Tooltip:Destroy()
+            Tooltip = nil
+        end
+    end)
+
     local IsHovering = false
 
     HoverInstance.MouseEnter:Connect(function()
@@ -1360,20 +1373,22 @@ function Library:AddToolTip(InfoStr, HoverInstance)
             return
         end
 
+        if not Tooltip then Build() end
         IsHovering = true
 
         Tooltip.Position = UDim2.fromOffset(Mouse.X + 15, Mouse.Y + 12)
         Tooltip.Visible = true
 
-        while IsHovering do
+        while IsHovering and Tooltip do
             RunService.Heartbeat:Wait()
+            if not Tooltip then break end
             Tooltip.Position = UDim2.fromOffset(Mouse.X + 15, Mouse.Y + 12)
         end
     end)
 
     HoverInstance.MouseLeave:Connect(function()
         IsHovering = false
-        Tooltip.Visible = false
+        if Tooltip then Tooltip.Visible = false end
     end)
 end
 
@@ -1452,11 +1467,15 @@ end;
 Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
 
 function Library:AddToRegistry(Instance, Properties, IsHud)
-    local Idx = #Library.Registry + 1;
+    if Library.RegistryMap[Instance] then
+        Library:RemoveFromRegistry(Instance);
+    end;
+
     local Data = {
         Instance = Instance;
         Properties = Properties;
-        Idx = Idx;
+        Idx = #Library.Registry + 1;
+        IsHud = IsHud;
     };
 
     table.insert(Library.Registry, Data);
@@ -1471,16 +1490,16 @@ function Library:RemoveFromRegistry(Instance)
     local Data = Library.RegistryMap[Instance];
 
     if Data then
-        for Idx = #Library.Registry, 1, -1 do
-            if Library.Registry[Idx] == Data then
-                table.remove(Library.Registry, Idx);
-            end;
-        end;
+        -- order does not matter, so the last entry takes the free slot
+        local Registry = Library.Registry;
+        local Last = Registry[#Registry];
+        Registry[Data.Idx] = Last;
+        Last.Idx = Data.Idx;
+        Registry[#Registry] = nil;
 
-        for Idx = #Library.HudRegistry, 1, -1 do
-            if Library.HudRegistry[Idx] == Data then
-                table.remove(Library.HudRegistry, Idx);
-            end;
+        if Data.IsHud then
+            local Index = table.find(Library.HudRegistry, Data);
+            if Index then table.remove(Library.HudRegistry, Index) end;
         end;
 
         Library.RegistryMap[Instance] = nil;
@@ -4557,16 +4576,16 @@ do
                         BackgroundColor3 = 'BackgroundColor';
                         TextColor3 = 'FontColor';
                     });
-                    Library:GiveSignal(FavoriteButton.MouseButton1Click:Connect(function()
+                    FavoriteButton.MouseButton1Click:Connect(function()
                         Grid:ToggleFavorite(Id, true);
-                    end));
+                    end);
                 end;
                 if typeof(Item.Tooltip) == 'string' then Library:AddToolTip(Item.Tooltip, Button); end;
-                Library:GiveSignal(Button.MouseButton1Click:Connect(function()
+                Button.MouseButton1Click:Connect(function()
                     Grid.Selected = Id;
                     ApplySelection();
                     Library:SafeCallback(Grid.Callback, Id, Item);
-                end));
+                end);
 
                 Grid.Cells[Id] = { Frame = Frame; Inner = Inner; Stroke = Stroke; Preview = Preview; Caption = Caption; Button = Button; FavoriteButton = FavoriteButton; Item = Item; Index = Index; };
                 ApplyFavorite(Id);
