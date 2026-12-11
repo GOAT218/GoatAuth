@@ -989,6 +989,44 @@ function Library:ApplyGlow(Inst)
 
 end;
 
+-- Layered top edge: a slightly dim line, a bright one, a faint one, and a soft sheen fading downwards.
+-- Line is the 2px accent frame at the top of a section.
+function Library:AddTopGlow(Line, SheenZIndex)
+    Line.BackgroundTransparency = 0.14
+    local Bright = Library:Create('Frame', {
+        BackgroundColor3 = Library.AccentColor;
+        BorderSizePixel = 0;
+        Position = UDim2.fromOffset(0, 1);
+        Size = UDim2.new(1, 0, 0, 1);
+        ZIndex = Line.ZIndex;
+        Parent = Line;
+    });
+    local Faint = Library:Create('Frame', {
+        BackgroundColor3 = Library.AccentColor;
+        BackgroundTransparency = 0.72;
+        BorderSizePixel = 0;
+        Position = UDim2.fromOffset(0, 2);
+        Size = UDim2.new(1, 0, 0, 1);
+        ZIndex = Line.ZIndex;
+        Parent = Line;
+    });
+    Library:AddToRegistry(Bright, { BackgroundColor3 = 'AccentColor' });
+    Library:AddToRegistry(Faint, { BackgroundColor3 = 'AccentColor' });
+    local Sheen = Library:Create('Frame', {
+        BackgroundColor3 = Color3.new(1, 1, 1);
+        BorderSizePixel = 0;
+        Position = UDim2.fromOffset(0, 3);
+        Size = UDim2.new(1, 0, 0, 20);
+        ZIndex = SheenZIndex;
+        Parent = Line;
+    });
+    Library:Create('UIGradient', {
+        Rotation = 90;
+        Transparency = NumberSequence.new(0.93, 1);
+        Parent = Sheen;
+    });
+end;
+
 function Library:CreateLabel(Properties, IsHud)
     local _Instance = Library:Create('TextLabel', {
         BackgroundTransparency = 1;
@@ -5693,6 +5731,15 @@ function Library:CreateWindow(...)
     });
     Outer.ClipsDescendants = true;
     Inner.ClipsDescendants = true;
+    local WindowTopLine = Library:Create('Frame', {
+        BackgroundColor3 = Library.AccentColor;
+        BorderSizePixel = 0;
+        Size = UDim2.new(1, 0, 0, 2);
+        ZIndex = 1;
+        Parent = Inner;
+    });
+    Library:AddToRegistry(WindowTopLine, { BackgroundColor3 = 'AccentColor' });
+    Library:AddTopGlow(WindowTopLine, 1);
     local WindowLabel = Library:CreateLabel({
         Position = UDim2.new(0, 0, 0, 0);
         Size = UDim2.new(1, 0, 0, 25);
@@ -6646,6 +6693,7 @@ function Library:CreateWindow(...)
             Library:AddToRegistry(Highlight, {
                 BackgroundColor3 = 'AccentColor';
             });
+            Library:AddTopGlow(Highlight, 4);
             local GroupboxLabel = Library:CreateLabel({
                 Size = UDim2.new(1, 0, 0, 18);
                 Position = UDim2.new(0, 0, 0, 2);
@@ -6801,6 +6849,7 @@ function Library:CreateWindow(...)
                 Library:AddToRegistry(TabHighlight, {
                     BackgroundColor3 = 'AccentColor';
                 });
+                Library:AddTopGlow(TabHighlight, 6);
                 local ButtonLabel = Library:CreateLabel({
                     Size = UDim2.new(1, 0, 1, 0);
                     TextSize = Library.FontSize;
