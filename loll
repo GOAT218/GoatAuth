@@ -1503,12 +1503,14 @@ function Library:UpdateDependencyBoxes()
     for _, Depbox in next, Library.DependencyBoxes do
         Depbox:Update();
     end;
+    if Library._SearchRefresh then Library._SearchRefresh(); end;
 end;
 
 function Library:UpdateDependencyGroupboxes()
     for _, Depbox in next, Library.DependencyGroupboxes do
         Depbox:Update();
     end;
+    if Library._SearchRefresh then Library._SearchRefresh(); end;
 end;
 
 function Library:MapValue(Value, MinA, MaxA, MinB, MaxB)
@@ -2722,6 +2724,8 @@ do
             })
 
             Box.Container = BoxContainer
+            Box.SearchParent = Groupbox
+            Box.SearchCard = Groupbox.SearchCard
             setmetatable(Box, BaseGroupbox)
 
             function Box:Resize()
@@ -4161,6 +4165,9 @@ do
         end;
 
         Depbox.Container = Frame;
+        Depbox.SearchParent = Groupbox;
+        Depbox.SearchCard = Groupbox.SearchCard;
+        Depbox.SearchHolder = Holder;
 
         setmetatable(Depbox, BaseGroupbox);
 
@@ -4267,6 +4274,12 @@ do
         end
 
         DepGroupbox.Container = Container
+        DepGroupbox.BoxOuter = BoxOuter
+        DepGroupbox.IsDep = true
+        DepGroupbox.Tab = Tab
+        DepGroupbox.Name = ParentGroupbox.Name
+        DepGroupbox.SearchCard = DepGroupbox
+        if Tab.SearchCards then table.insert(Tab.SearchCards, DepGroupbox) end
         setmetatable(DepGroupbox, BaseGroupbox)
 
         DepGroupbox:Resize()
@@ -5355,6 +5368,61 @@ do
 
         return Passthrough;
     end;
+
+    -- Search registry: every element records the rows it creates so the window's search bar can filter them.
+    Library.SearchItems = {};
+    local SearchDepth = 0;
+    local function SearchPlain(Text)
+        if type(Text) ~= 'string' then return ''; end;
+        local Stripped = Text:gsub('<[^>]*>', '');
+        return string.lower(Stripped);
+    end;
+    local function WrapSearchable(Name, GetText)
+        local Original = Funcs[Name];
+        if type(Original) ~= 'function' then return; end;
+        Funcs[Name] = function(self, ...)
+            if SearchDepth > 0 or type(self) ~= 'table' or not self.SearchCard or not self.Container then
+                return Original(self, ...);
+            end;
+            local Before = {};
+            for _, Child in next, self.Container:GetChildren() do
+                Before[Child] = true;
+            end;
+            SearchDepth += 1;
+            local Packed = table.pack(pcall(Original, self, ...));
+            SearchDepth -= 1;
+            if not Packed[1] then error(Packed[2], 0); end;
+            local Rows = {};
+            for _, Child in next, self.Container:GetChildren() do
+                if not Before[Child] and not Child:IsA('UIListLayout') then
+                    table.insert(Rows, Child);
+                end;
+            end;
+            if #Rows > 0 then
+                local Text, Tooltip = GetText(...);
+                table.insert(Library.SearchItems, {
+                    Owner = self;
+                    Tab = self.SearchCard.Tab;
+                    Rows = Rows;
+                    Text = SearchPlain(Text) .. ' ' .. SearchPlain(Tooltip);
+                });
+            end;
+            return table.unpack(Packed, 2, Packed.n);
+        end;
+    end;
+    local function InfoText(_, Info)
+        if type(Info) == 'table' then return Info.Text, Info.Tooltip; end;
+    end;
+    WrapSearchable('AddToggle', InfoText);
+    WrapSearchable('AddSlider', InfoText);
+    WrapSearchable('AddInput', InfoText);
+    WrapSearchable('AddDropdown', InfoText);
+    WrapSearchable('AddButton', function(First)
+        if type(First) == 'table' then return First.Text, First.Tooltip; end;
+        return First;
+    end);
+    WrapSearchable('AddLabel', function(Text) return Text; end);
+    WrapSearchable('AddDivider', function() return ''; end);
 
     BaseGroupbox.__index = Funcs;
     BaseGroupbox.__namecall = function(Table, Key, ...)
@@ -6605,6 +6673,9 @@ function Library:CreateWindow(...)
     function Window:AddTab(Name)
 		Window._NavigationTabCount = (Window._NavigationTabCount or 0) + 1
         local Tab = {
+            Name = Name;
+            Window = Window;
+            SearchCards = {};
             Groupboxes = {};
             Tabboxes = {};
             DependencyGroupboxes = {};
@@ -6836,6 +6907,11 @@ function Library:CreateWindow(...)
             Groupbox:AddBlank(3);
             Groupbox:Resize();
 
+            Groupbox.Name = Info.Name;
+            Groupbox.BoxOuter = BoxOuter;
+            Groupbox.SearchCard = Groupbox;
+            table.insert(Tab.SearchCards, Groupbox);
+
             Tab.Groupboxes[Info.Name] = Groupbox;
 
             return Groupbox;
@@ -6893,6 +6969,8 @@ function Library:CreateWindow(...)
         function Tab:AddTabbox(Info)
             local Tabbox = {
                 Tabs = {};
+                Name = Info.Name;
+                Tab = Tab;
             };
 
             local BoxOuter = Library:Create('Frame', {
@@ -6933,6 +7011,9 @@ function Library:CreateWindow(...)
             });
             function Tabbox:AddTab(Name)
                 local Tab = {};
+                Tab.Tabbox = Tabbox;
+                Tab.SearchCard = Tabbox;
+                Tab.SearchName = Name;
                 local Button = Library:Create('Frame', {
                     BackgroundColor3 = Library.MainColor;
                     BorderColor3 = Color3.new(0, 0, 0);
@@ -7058,6 +7139,9 @@ function Library:CreateWindow(...)
                 return Tab;
             end;
 
+            Tabbox.BoxOuter = BoxOuter;
+            Tabbox.SearchCard = Tabbox;
+            table.insert(Tab.SearchCards, Tabbox);
             Tab.Tabboxes[Info.Name or ''] = Tabbox;
 
             return Tabbox;
@@ -7081,6 +7165,7 @@ function Library:CreateWindow(...)
         end;
         Window.Tabs[Name] = Tab;
 		Tab.Button = TabButton;
+		Tab.Frame = TabFrame;
 		Tab.Label = TabButtonLabel;
 		Tab.Icon = TabIcon;
 		Tab.FallbackIcon = FallbackIcon;
@@ -7320,6 +7405,420 @@ function Library:CreateWindow(...)
     end, function(w, h)
         Window:SetWindowSize(w, h, true)
     end)
+
+    -- Search bar under the window: filters every element by name, tooltip, groupbox and tab.
+    do
+        local SearchEnabled = Config.SearchBar ~= false;
+        local HintAllowed = InputService.KeyboardEnabled and not Library.IsMobile;
+        local Words = nil;
+        local Active = false;
+
+        local function SetKey(Inst, Property, Key)
+            Inst[Property] = Library[Key];
+            local Reg = Library.RegistryMap[Inst];
+            if Reg then Reg.Properties[Property] = Key; end;
+        end;
+
+        local BarGroup = Library:Create('CanvasGroup', {
+            Name = 'SearchBar';
+            BackgroundTransparency = 1;
+            BorderSizePixel = 0;
+            GroupTransparency = Outer.GroupTransparency;
+            Visible = false;
+            ZIndex = 2;
+            Parent = ScreenGui;
+        });
+        local BarOuter = Library:Create('Frame', {
+            BackgroundColor3 = Library.BackgroundColor;
+            BorderColor3 = Library.OutlineColor;
+            BorderMode = Enum.BorderMode.Inset;
+            Size = UDim2.fromScale(1, 1);
+            ZIndex = 2;
+            Parent = BarGroup;
+        });
+        Library:AddToRegistry(BarOuter, {
+            BackgroundColor3 = 'BackgroundColor';
+            BorderColor3 = 'OutlineColor';
+        });
+        local BarInner = Library:Create('Frame', {
+            BackgroundColor3 = Library.MainColor;
+            BorderColor3 = Color3.new(0, 0, 0);
+            Position = UDim2.fromOffset(1, 1);
+            Size = UDim2.new(1, -2, 1, -2);
+            ZIndex = 3;
+            Parent = BarOuter;
+        });
+        Library:AddToRegistry(BarInner, { BackgroundColor3 = 'MainColor'; });
+        local BarLine = Library:Create('Frame', {
+            BackgroundColor3 = Library.AccentColor;
+            BorderSizePixel = 0;
+            Size = UDim2.new(1, 0, 0, 2);
+            ZIndex = 6;
+            Parent = BarInner;
+        });
+        Library:AddToRegistry(BarLine, { BackgroundColor3 = 'AccentColor'; });
+        Library:AddTopGlow(BarLine, 4);
+
+        -- square magnifier, so the icon keeps the sharp look of the rest of the library
+        local Icon = Library:Create('Frame', {
+            BackgroundTransparency = 1;
+            Position = UDim2.new(0, 8, 0.5, -7);
+            Size = UDim2.fromOffset(14, 14);
+            ZIndex = 5;
+            Parent = BarInner;
+        });
+        local IconRing = Library:Create('Frame', {
+            BackgroundTransparency = 1;
+            Size = UDim2.fromOffset(9, 9);
+            ZIndex = 5;
+            Parent = Icon;
+        });
+        local IconStroke = Library:Create('UIStroke', {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+            Color = Library.DisabledTextColor;
+            LineJoinMode = Enum.LineJoinMode.Miter;
+            Thickness = 1;
+            Parent = IconRing;
+        });
+        Library:AddToRegistry(IconStroke, { Color = 'DisabledTextColor'; });
+        local IconHandle = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(0.5, 0.5);
+            BackgroundColor3 = Library.DisabledTextColor;
+            BorderSizePixel = 0;
+            Position = UDim2.fromOffset(11, 11);
+            Rotation = 45;
+            Size = UDim2.fromOffset(6, 2);
+            ZIndex = 5;
+            Parent = Icon;
+        });
+        Library:AddToRegistry(IconHandle, { BackgroundColor3 = 'DisabledTextColor'; });
+
+        local Box = Library:Create('TextBox', {
+            BackgroundTransparency = 1;
+            BorderSizePixel = 0;
+            ClearTextOnFocus = false;
+            ClipsDescendants = true;
+            Font = Library.Font;
+            PlaceholderColor3 = Color3.fromRGB(150, 150, 150);
+            PlaceholderText = 'Search...';
+            Position = UDim2.fromOffset(28, 1);
+            Size = UDim2.new(1, -98, 1, -2);
+            Text = '';
+            TextColor3 = Library.FontColor;
+            TextSize = Library.FontSize;
+            TextXAlignment = Enum.TextXAlignment.Left;
+            ZIndex = 5;
+            Parent = BarInner;
+        });
+        Library:AddToRegistry(Box, { TextColor3 = 'FontColor'; });
+
+        local Hint = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(1, 0.5);
+            BackgroundColor3 = Library.BackgroundColor;
+            BorderColor3 = Library.OutlineColor;
+            BorderMode = Enum.BorderMode.Inset;
+            Position = UDim2.new(1, -6, 0.5, 0);
+            Size = UDim2.fromOffset(46, 16);
+            Visible = HintAllowed;
+            ZIndex = 5;
+            Parent = BarInner;
+        });
+        Library:AddToRegistry(Hint, {
+            BackgroundColor3 = 'BackgroundColor';
+            BorderColor3 = 'OutlineColor';
+        });
+        Library:CreateLabel({
+            Size = UDim2.new(1, 0, 1, 0);
+            Text = 'Ctrl F';
+            TextSize = Library.FontSize - 2;
+            TextTransparency = 0.3;
+            TextXAlignment = Enum.TextXAlignment.Center;
+            ZIndex = 6;
+            Parent = Hint;
+        });
+
+        local ResultLabel = Library:CreateLabel({
+            AnchorPoint = Vector2.new(1, 0.5);
+            Position = UDim2.new(1, -8, 0.5, 0);
+            Size = UDim2.fromOffset(80, 16);
+            Text = '';
+            TextSize = Library.FontSize - 1;
+            TextXAlignment = Enum.TextXAlignment.Right;
+            Visible = false;
+            ZIndex = 6;
+            Parent = BarInner;
+        });
+
+        -- placement ---------------------------------------------------------
+        local function PlaceBar()
+            local Cam = workspace.CurrentCamera;
+            local Viewport = Cam and Cam.ViewportSize or Vector2.new(1920, 1080);
+            local WindowSize = Outer.AbsoluteSize;
+            local Pos = Outer.AbsolutePosition - ScreenGui.AbsolutePosition;
+            local W = math.min(math.max(WindowSize.X * 0.55, 200 * DPIScale), WindowSize.X);
+            local H = 26 * DPIScale;
+            local X = math.clamp(Pos.X + (WindowSize.X - W) / 2, 4, math.max(4, Viewport.X - W - 4));
+            local Y = math.min(Pos.Y + WindowSize.Y + 8, Viewport.Y - H - 6);
+            BarGroup.Size = UDim2.fromOffset(W, H);
+            BarGroup.Position = UDim2.fromOffset(X, Y);
+        end;
+        local function UpdateBar()
+            local Show = SearchEnabled and Outer.Visible;
+            BarGroup.Visible = Show;
+            if Show then
+                PlaceBar();
+            elseif Box:IsFocused() then
+                Box:ReleaseFocus();
+            end;
+        end;
+        Library:GiveSignal(Outer:GetPropertyChangedSignal('AbsolutePosition'):Connect(UpdateBar));
+        Library:GiveSignal(Outer:GetPropertyChangedSignal('AbsoluteSize'):Connect(UpdateBar));
+        Library:GiveSignal(Outer:GetPropertyChangedSignal('Visible'):Connect(UpdateBar));
+        Library:GiveSignal(Outer:GetPropertyChangedSignal('GroupTransparency'):Connect(function()
+            BarGroup.GroupTransparency = Outer.GroupTransparency;
+        end));
+
+        -- filtering ---------------------------------------------------------
+        local function Plain(Text)
+            if type(Text) ~= 'string' then return ''; end;
+            local Stripped = Text:gsub('<[^>]*>', '');
+            return string.lower(Stripped);
+        end;
+
+        local function OwnerRoot(Owner)
+            while Owner.SearchParent do
+                Owner = Owner.SearchParent;
+            end;
+            return Owner;
+        end;
+
+        local function ItemKey(Item)
+            local Card = Item.Owner.SearchCard;
+            return Item.Text .. ' ' .. Plain(Card.Name) .. ' ' .. Plain(OwnerRoot(Item.Owner).SearchName) .. ' ' .. Plain(Item.Tab.Name);
+        end;
+
+        -- false when a dependency keeps the element hidden, so it is not counted
+        local function ItemAvailable(Item)
+            local Owner = Item.Owner;
+            while Owner do
+                local Holder = Owner.SearchHolder;
+                if Holder and not Holder.Visible then return false; end;
+                Owner = Owner.SearchParent;
+            end;
+            local Card = Item.Owner.SearchCard;
+            if Card.IsDep and not Card.BoxOuter.Visible then return false; end;
+            return true;
+        end;
+
+        local function ResizeCard(Card)
+            if Card.Tabs then
+                for _, Inner in next, Card.Tabs do
+                    if Inner.Container.Visible then Inner:Resize(); end;
+                end;
+            elseif Card.Resize then
+                Card:Resize();
+            end;
+        end;
+
+        local function RestoreAll()
+            for _, Item in ipairs(Library.SearchItems) do
+                if Item.Hidden then
+                    Item.Hidden = false;
+                    for _, Row in ipairs(Item.Rows) do
+                        if Row.Parent then Row.Visible = true; end;
+                    end;
+                end;
+            end;
+            for _, Tab in next, Window.Tabs do
+                for _, Card in ipairs(Tab.SearchCards) do
+                    if Card.SearchHidden then
+                        Card.SearchHidden = false;
+                        if Card.IsDep then Card:Update(); else Card.BoxOuter.Visible = true; end;
+                    end;
+                end;
+            end;
+        end;
+
+        local function CurrentTab()
+            for _, Tab in next, Window.Tabs do
+                if Tab.Frame.Visible then return Tab; end;
+            end;
+        end;
+
+        local function ApplySearch(FromTyping)
+            local Query = Box.Text:lower():gsub('^%s+', ''):gsub('%s+$', '');
+            RestoreAll();
+
+            if Query == '' then
+                Words = nil;
+                ResultLabel.Visible = false;
+                Hint.Visible = HintAllowed and not Box:IsFocused();
+                if Active then
+                    Active = false;
+                    for _, Tab in next, Window.Tabs do
+                        for _, Card in ipairs(Tab.SearchCards) do ResizeCard(Card); end;
+                    end;
+                end;
+                return;
+            end;
+
+            Active = true;
+            Words = {};
+            for Word in Query:gmatch('%S+') do table.insert(Words, Word); end;
+            Hint.Visible = false;
+
+            local Total, TabCounts, CardCounts, RootCounts = 0, {}, {}, {};
+            for _, Item in ipairs(Library.SearchItems) do
+                Item.Hit = false;
+                if Item.Tab.Window == Window and Item.Rows[1].Parent then
+                    local Key = ItemKey(Item);
+                    local Hit = true;
+                    for _, Word in ipairs(Words) do
+                        if not string.find(Key, Word, 1, true) then Hit = false; break; end;
+                    end;
+                    if Hit and not ItemAvailable(Item) then Hit = false; end;
+                    Item.Hit = Hit;
+                    if Hit then
+                        Total += 1;
+                        local Card, Root = Item.Owner.SearchCard, OwnerRoot(Item.Owner);
+                        TabCounts[Item.Tab] = (TabCounts[Item.Tab] or 0) + 1;
+                        CardCounts[Card] = (CardCounts[Card] or 0) + 1;
+                        RootCounts[Root] = (RootCounts[Root] or 0) + 1;
+                    elseif ItemAvailable(Item) then
+                        Item.Hidden = true;
+                        for _, Row in ipairs(Item.Rows) do Row.Visible = false; end;
+                    end;
+                end;
+            end;
+
+            for _, Tab in next, Window.Tabs do
+                for _, Card in ipairs(Tab.SearchCards) do
+                    if (CardCounts[Card] or 0) == 0 then
+                        Card.SearchHidden = true;
+                        Card.BoxOuter.Visible = false;
+                    elseif Card.Tabs then
+                        local Shown;
+                        for _, Inner in next, Card.Tabs do
+                            if Inner.Container.Visible then Shown = Inner; end;
+                        end;
+                        if (RootCounts[Shown] or 0) == 0 then
+                            for _, Inner in next, Card.Tabs do
+                                if (RootCounts[Inner] or 0) > 0 then Inner:Show(); break; end;
+                            end;
+                        end;
+                    end;
+                    ResizeCard(Card);
+                end;
+            end;
+
+            if FromTyping then
+                local Current, Best, BestCount = CurrentTab(), nil, 0;
+                for Tab, Count in next, TabCounts do
+                    if Count > BestCount then Best, BestCount = Tab, Count; end;
+                end;
+                if Best and Current and (TabCounts[Current] or 0) == 0 then
+                    Best:ShowTab();
+                    Current = Best;
+                end;
+                if Current then
+                    for _, Side in ipairs(Current:GetSides()) do Side.CanvasPosition = Vector2.zero; end;
+                end;
+            end;
+
+            ResultLabel.Visible = true;
+            if Total == 0 then
+                ResultLabel.Text = 'nothing';
+                SetKey(ResultLabel, 'TextColor3', 'RiskColor');
+            else
+                ResultLabel.Text = Total .. ' found';
+                SetKey(ResultLabel, 'TextColor3', 'FontColor');
+            end;
+        end;
+        Library._SearchRefresh = function()
+            if Words then ApplySearch(false); end;
+        end;
+
+        -- flash the first match, like a find-in-page
+        local function FlashFirst()
+            local Shown = CurrentTab();
+            if not Words or not Shown then return; end;
+            for _, Item in ipairs(Library.SearchItems) do
+                if Item.Hit and Item.Tab == Shown then
+                    local Top, Bottom = math.huge, -math.huge;
+                    for _, Row in ipairs(Item.Rows) do
+                        if Row.Visible and Row.AbsoluteSize.Y > 0 then
+                            Top = math.min(Top, Row.AbsolutePosition.Y);
+                            Bottom = math.max(Bottom, Row.AbsolutePosition.Y + Row.AbsoluteSize.Y);
+                        end;
+                    end;
+                    if Top < Bottom then
+                        local Container = Item.Owner.Container;
+                        local Origin = Shown.Frame.AbsolutePosition;
+                        local Flash = Library:Create('Frame', {
+                            BackgroundColor3 = Library.AccentColor;
+                            BackgroundTransparency = 0.8;
+                            BorderSizePixel = 0;
+                            Position = UDim2.fromOffset(Container.AbsolutePosition.X - Origin.X - 2, Top - Origin.Y - 1);
+                            Size = UDim2.fromOffset(Container.AbsoluteSize.X + 2, Bottom - Top + 2);
+                            ZIndex = 30;
+                            Parent = Shown.Frame;
+                        });
+                        local Stroke = Library:Create('UIStroke', {
+                            ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+                            Color = Library.AccentColor;
+                            LineJoinMode = Enum.LineJoinMode.Miter;
+                            Thickness = 1;
+                            Parent = Flash;
+                        });
+                        local Fade = TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out);
+                        TweenService:Create(Flash, Fade, { BackgroundTransparency = 1; }):Play();
+                        TweenService:Create(Stroke, Fade, { Transparency = 1; }):Play();
+                        task.delay(1.1, function() Flash:Destroy(); end);
+                    end;
+                    return;
+                end;
+            end;
+        end;
+
+        -- input -------------------------------------------------------------
+        local function SetFocusLook(Focused)
+            SetKey(BarOuter, 'BorderColor3', Focused and 'AccentColor' or 'OutlineColor');
+            SetKey(IconStroke, 'Color', Focused and 'AccentColor' or 'DisabledTextColor');
+            SetKey(IconHandle, 'BackgroundColor3', Focused and 'AccentColor' or 'DisabledTextColor');
+        end;
+        Library:GiveSignal(Box:GetPropertyChangedSignal('Text'):Connect(function() ApplySearch(true); end));
+        Library:GiveSignal(Box.Focused:Connect(function()
+            SetFocusLook(true);
+            Hint.Visible = false;
+        end));
+        Library:GiveSignal(Box.FocusLost:Connect(function(Enter)
+            SetFocusLook(false);
+            if Box.Text == '' then Hint.Visible = HintAllowed; end;
+            if Enter then FlashFirst(); end;
+        end));
+        Library:GiveSignal(InputService.InputBegan:Connect(function(Input, Processed)
+            if not SearchEnabled or Input.UserInputType ~= Enum.UserInputType.Keyboard then return; end;
+            if Input.KeyCode == Enum.KeyCode.F and not Processed
+                and (InputService:IsKeyDown(Enum.KeyCode.LeftControl) or InputService:IsKeyDown(Enum.KeyCode.RightControl)) then
+                if not Library.Toggled then Library:Toggle(); end;
+                task.defer(function() Box:CaptureFocus(); end);
+            elseif Input.KeyCode == Enum.KeyCode.Escape and (Box:IsFocused() or Box.Text ~= '') then
+                Box.Text = '';
+                Box:ReleaseFocus();
+            end;
+        end));
+
+        function Window:SetSearchBarVisible(Visible)
+            SearchEnabled = Visible ~= false;
+            if not SearchEnabled then Box.Text = ''; end;
+            UpdateBar();
+        end;
+        function Window:SetSearch(Text)
+            Box.Text = tostring(Text or '');
+        end;
+        Window.SearchBox = Box;
+        UpdateBar();
+    end;
 
     Window.Holder = Outer;
     Library.Window = Window;
