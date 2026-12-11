@@ -1083,29 +1083,31 @@ local ThemeManager = {} do
 			end,
 		})
 		self:SetFont(savedFont)
-		UIGroup:AddToggle('ShowCustomCursor', {
-			Text = 'Custom cursor',
-			Default = true,
-			Callback = function(value)
-				Library.ShowCustomCursor = value
-			end,
-		})
 		local CURSOR_FILE = self.Folder .. '/ui-cursor.txt'
+		local CursorChoices = { 'Off' }
+		for _, name in ipairs(Library.CursorStyleNames) do table.insert(CursorChoices, name) end
 		local savedCursor = 'Arrow'
 		if isfile and readfile and isfile(CURSOR_FILE) then
 			local success, loadedCursor = pcall(readfile, CURSOR_FILE)
-			if success and table.find(Library.CursorStyleNames, loadedCursor) then
+			if success and table.find(CursorChoices, loadedCursor) then
 				savedCursor = loadedCursor
 			end
 		end
 		Library.CursorStyle = savedCursor
 		UIGroup:AddDropdown('UICursorStyle', {
 			Text = 'Cursor style',
-			Values = Library.CursorStyleNames,
-			Default = table.find(Library.CursorStyleNames, savedCursor) or 1,
+			Values = CursorChoices,
+			Default = table.find(CursorChoices, savedCursor) or 1,
 			Callback = function(value)
 				Library.CursorStyle = value
 				if writefile then pcall(writefile, CURSOR_FILE, value) end
+			end,
+		})
+		UIGroup:AddToggle('ShowSearchBar', {
+			Text = 'Search bar',
+			Default = true,
+			Callback = function(value)
+				if Window and Window.SetSearchBarVisible then Window:SetSearchBarVisible(value) end
 			end,
 		})
 		UIGroup:AddToggle('ShowFloatingLogo', {
