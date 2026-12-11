@@ -1090,6 +1090,24 @@ local ThemeManager = {} do
 				Library.ShowCustomCursor = value
 			end,
 		})
+		local CURSOR_FILE = self.Folder .. '/ui-cursor.txt'
+		local savedCursor = 'Arrow'
+		if isfile and readfile and isfile(CURSOR_FILE) then
+			local success, loadedCursor = pcall(readfile, CURSOR_FILE)
+			if success and table.find(Library.CursorStyleNames, loadedCursor) then
+				savedCursor = loadedCursor
+			end
+		end
+		Library.CursorStyle = savedCursor
+		UIGroup:AddDropdown('UICursorStyle', {
+			Text = 'Cursor style',
+			Values = Library.CursorStyleNames,
+			Default = table.find(Library.CursorStyleNames, savedCursor) or 1,
+			Callback = function(value)
+				Library.CursorStyle = value
+				if writefile then pcall(writefile, CURSOR_FILE, value) end
+			end,
+		})
 		UIGroup:AddToggle('ShowFloatingLogo', {
 			Text = 'Floating logo button',
 			Default = Library.IsMobile,
