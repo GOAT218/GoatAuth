@@ -1086,7 +1086,7 @@ local ThemeManager = {} do
 		local CURSOR_FILE = self.Folder .. '/ui-cursor.txt'
 		local CursorChoices = { 'Off' }
 		for _, name in ipairs(Library.CursorStyleNames) do table.insert(CursorChoices, name) end
-		local savedCursor = 'Arrow'
+		local savedCursor = 'Outline Arrow'
 		if isfile and readfile and isfile(CURSOR_FILE) then
 			local success, loadedCursor = pcall(readfile, CURSOR_FILE)
 			if success and table.find(CursorChoices, loadedCursor) then
@@ -1103,18 +1103,33 @@ local ThemeManager = {} do
 				if writefile then pcall(writefile, CURSOR_FILE, value) end
 			end,
 		})
+		local function savedFlag(path, default)
+			if isfile and readfile and isfile(path) then
+				local success, value = pcall(readfile, path)
+				if success and value == '1' then return true end
+				if success and value == '0' then return false end
+			end
+			return default
+		end
+		local SEARCH_FILE = self.Folder .. '/ui-searchbar.txt'
+		local LOGO_FILE = self.Folder .. '/ui-floatinglogo.txt'
+		local savedSearch = savedFlag(SEARCH_FILE, true)
 		UIGroup:AddToggle('ShowSearchBar', {
 			Text = 'Search bar',
-			Default = true,
+			Default = savedSearch,
 			Callback = function(value)
 				if Window and Window.SetSearchBarVisible then Window:SetSearchBarVisible(value) end
+				if writefile then pcall(writefile, SEARCH_FILE, value and '1' or '0') end
 			end,
 		})
+		if Window and Window.SetSearchBarVisible then Window:SetSearchBarVisible(savedSearch) end
+		local savedLogo = savedFlag(LOGO_FILE, Library.IsMobile)
 		UIGroup:AddToggle('ShowFloatingLogo', {
 			Text = 'Floating logo button',
-			Default = Library.IsMobile,
+			Default = savedLogo,
 			Callback = function(value)
 				Library:SetFloatingLogoVisible(value)
+				if writefile then pcall(writefile, LOGO_FILE, value and '1' or '0') end
 			end,
 		})
 	end
