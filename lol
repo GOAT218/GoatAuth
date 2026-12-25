@@ -79,7 +79,6 @@
                                                                     Signals = {};
                                                                     ScreenGui = ScreenGui;
                                                                     
-                                                                    -- Toggle style: 'Modern' or 'Old'
                                                                     ToggleStyle = 'Old';
                                                                 };
 
@@ -87,12 +86,10 @@
                                                                 Library.IsMobile = isMobile
                                                                 Library.OriginalMinSize = originalMinSize
 
-                                                                -- Icon IDs config: paste your uploaded Roblox image IDs here after converting Lucide SVGs to PNG
                                                                 local IconIds = {
-                                                                    Avatar = 'rbxasset://textures/ui/PlayerList/CharacterFallback.png', -- avatar fallback
+                                                                    Avatar = 'rbxasset://textures/ui/PlayerList/CharacterFallback.png',
                                                                 }
 
-                                                                -- Lucide icon loader (sprite sheet via deividcomsono's roblox-direct)
                                                                 local FetchIcons, Icons = pcall(function()
                                                                     return loadstring(game:HttpGet(
                                                                         'https://raw.githubusercontent.com/deividcomsono/lucide-roblox-direct/refs/heads/main/source.lua'
@@ -264,7 +261,6 @@
                                                                             end
                                                                         end
 
-                                                                        -- Fallback for executors/environments where GetGuiObjectsAtPosition is unreliable.
                                                                         for _, desc in next, Instance:GetDescendants() do
                                                                             if desc:IsA('ScrollingFrame') and desc.Visible and desc.ScrollingEnabled then
                                                                                 local absPos = desc.AbsolutePosition
@@ -390,8 +386,6 @@
                                                                 function Library:OnHighlight(HighlightInstance, Instance, Properties, PropertiesDefault)
                                                                     local HoverStroke;
 
-                                                                    -- Rounded and inset controls do not always render BorderColor3 clearly.
-                                                                    -- A temporary UIStroke makes the same accent outline visible on every control.
                                                                     if Properties.BorderColor3 and Instance:IsA('GuiObject') then
                                                                         HoverStroke = Library:Create('UIStroke', {
                                                                             Name = 'HoverOutline';
@@ -539,15 +533,8 @@
                                                                 end;
 
                                                                 function Library:UpdateColorsUsingRegistry()
-                                                                    -- TODO: Could have an 'active' list of objects
-                                                                    -- where the active list only contains Visible objects.
 
-                                                                    -- IMPL: Could setup .Changed events on the AddToRegistry function
-                                                                    -- that listens for the 'Visible' propert being changed.
-                                                                    -- Visible: true => Add to active list, and call UpdateColors function
-                                                                    -- Visible: false => Remove from active list.
 
-                                                                    -- The above would be especially efficient for a rainbow menu color or live color-changing.
 
                                                                     for Idx, Object in next, Library.Registry do
                                                                         for Property, ColorIdx in next, Object.Properties do
@@ -561,18 +548,15 @@
                                                                 end;
 
                                                                 function Library:GiveSignal(Signal)
-                                                                    -- Only used for signals not attached to library instances, as those should be cleaned up on object destruction by Roblox
                                                                     table.insert(Library.Signals, Signal)
                                                                 end
 
                                                                 function Library:Unload()
-                                                                    -- Unload all of the signals
                                                                     for Idx = #Library.Signals, 1, -1 do
                                                                         local Connection = table.remove(Library.Signals, Idx)
                                                                         Connection:Disconnect()
                                                                     end
 
-                                                                    -- Call our unload callback, maybe to undo some hooks etc
                                                                     if Library.OnUnload then
                                                                         Library.OnUnload()
                                                                     end
@@ -597,7 +581,6 @@
 
                                                                     function Funcs:AddColorPicker(Idx, Info)
                                                                         local ToggleLabel = self.TextLabel;
-                                                                        -- local Container = self.Container;
 
                                                                         assert(Info.Default, 'AddColorPicker: Missing default value.');
 
@@ -628,7 +611,6 @@
                                                                             Parent = ToggleLabel;
                                                                         });
 
-                                                                        -- Transparency image taken from https://github.com/matas3535/SplixPrivateDrawingLibrary/blob/main/Library.lua cus i'm lazy
                                                                         local CheckerFrame = Library:Create('ImageLabel', {
                                                                             BorderSizePixel = 0;
                                                                             Size = UDim2.new(0, 27, 0, 13);
@@ -638,10 +620,6 @@
                                                                             Parent = DisplayFrame;
                                                                         });
 
-                                                                        -- 1/16/23
-                                                                        -- Rewrote this to be placed inside the Library ScreenGui
-                                                                        -- There was some issue which caused RelativeOffset to be way off
-                                                                        -- Thus the color picker would never show
 
                                                                         local PickerFrameOuter = Library:Create('Frame', {
                                                                             Name = 'Color';
@@ -845,7 +823,7 @@
                                                                             Position = UDim2.fromOffset(5, 5);
                                                                             TextXAlignment = Enum.TextXAlignment.Left;
                                                                             TextSize = 14;
-                                                                            Text = ColorPicker.Title,--Info.Default;
+                                                                            Text = ColorPicker.Title,
                                                                             TextWrapped = false;
                                                                             ZIndex = 16;
                                                                             Parent = PickerFrameInner;
@@ -1204,7 +1182,7 @@
                                                                         local KeyPicker = {
                                                                             Value = Info.Default;
                                                                             Toggled = false;
-                                                                            Mode = Info.Mode or 'Toggle'; -- Always, Toggle, Hold
+                                                                            Mode = Info.Mode or 'Toggle';
                                                                             Type = 'KeyPicker';
                                                                             Callback = Info.Callback or function(Value) end;
                                                                             ChangedCallback = Info.ChangedCallback or function(New) end;
@@ -1846,8 +1824,6 @@
                                                                             Grid.Items = Items or {}
 
                                                                             for index, item in ipairs(Grid.Items) do
-                                                                                -- Large cosmetic grids can create hundreds of UI instances. Yielding in
-                                                                                -- small batches prevents one SetItems call from freezing the game frame.
                                                                                 if index > 1 and index % 6 == 1 then
                                                                                     task.wait()
                                                                                     if Grid._SetItemsVersion ~= setVersion then
@@ -2111,7 +2087,6 @@
                                                                     end
 
                                                                     function Funcs:AddButton(...)
-                                                                        -- TODO: Eventually redo this
                                                                         local Button = {};
                                                                         local function ProcessButtonParams(Class, Obj, ...)
                                                                             local Props = select(1, ...)
@@ -2476,28 +2451,21 @@
                                                                             end);
                                                                         end
 
-                                                                        -- https://devforum.roblox.com/t/how-to-make-textboxes-follow-current-cursor-position/1368429/6
-                                                                        -- thank you nicemike40 :)
 
                                                                         local function Update()
                                                                             local PADDING = 2
                                                                             local reveal = Container.AbsoluteSize.X
 
                                                                             if not Box:IsFocused() or Box.TextBounds.X <= reveal - 2 * PADDING then
-                                                                                -- we aren't focused, or we fit so be normal
                                                                                 Box.Position = UDim2.new(0, PADDING, 0, 0)
                                                                             else
-                                                                                -- we are focused and don't fit, so adjust position
                                                                                 local cursor = Box.CursorPosition
                                                                                 if cursor ~= -1 then
-                                                                                    -- calculate pixel width of text from start to cursor
                                                                                     local subtext = string.sub(Box.Text, 1, cursor-1)
                                                                                     local width = TextService:GetTextSize(subtext, Box.TextSize, Box.Font, Vector2.new(math.huge, math.huge)).X
 
-                                                                                    -- check if we're inside the box with the cursor
                                                                                     local currentCursorPos = Box.Position.X.Offset + width
 
-                                                                                    -- adjust if necessary
                                                                                     if currentCursorPos < PADDING then
                                                                                         Box.Position = UDim2.fromOffset(PADDING-width, 0)
                                                                                     elseif currentCursorPos > reveal - PADDING - 1 then
@@ -2546,7 +2514,6 @@
                                                                         local Groupbox = self;
                                                                         local Container = Groupbox.Container;
 
-                                                                        -- OLD STYLE (13x13 square on the left) - matching old library exactly
                                                                         local ToggleOuter = Library:Create('Frame', {
                                                                             BackgroundColor3 = Color3.new(0, 0, 0);
                                                                             BorderColor3 = Color3.new(0, 0, 0);
@@ -2920,7 +2887,7 @@
                                                                             Value = Info.Multi and {};
                                                                             Multi = Info.Multi;
                                                                             Type = 'Dropdown';
-                                                                            SpecialType = Info.SpecialType; -- can be either 'Player' or 'Team'
+                                                                            SpecialType = Info.SpecialType;
                                                                             Callback = Info.Callback or function(Value) end;
                                                                         };
 
@@ -3433,7 +3400,6 @@
                                                                     end;
                                                                 end;
 
-                                                                -- < Create other UI elements >
                                                                 do
                                                                     Library.NotificationArea = Library:Create('Frame', {
                                                                         BackgroundTransparency = 1;
@@ -3735,7 +3701,6 @@
                                                                         Parent = Outer;
                                                                     });
 
-                                                                    -- Add glow shadow effect (multiple layers for stronger glow)
                                                                     local OuterShadow1 = Library:Create('UIStroke', {
                                                                         ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
                                                                         Color = Library.AccentColor;
@@ -3754,7 +3719,6 @@
                                                                         Parent = Outer;
                                                                     });
 
-                                                                    -- Add UICorner for rounded bottom-right
                                                                     Library:Create('UICorner', {
                                                                         CornerRadius = UDim.new(0, 12);
                                                                         Parent = Outer;
@@ -3772,7 +3736,6 @@
                                                                         Color = 'AccentColor';
                                                                     }, true);
 
-                                                                    -- Top-left spider web decoration
                                                                     local SpiderWeb = Library:Create('ImageLabel', {
                                                                         Name = 'SpiderWeb',
                                                                         Active = false,
@@ -3819,7 +3782,6 @@
                                                                             Parent = ResizeHandle,
                                                                         });
 
-                                                                        -- Add hover animations to resize handle
                                                                         ResizeHandle.MouseEnter:Connect(function()
                                                                             local tweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                                                                             local tween = TweenService:Create(ResizeIcon, tweenInfo, { ImageTransparency = 0.2 })
@@ -3832,7 +3794,6 @@
                                                                             tween:Play()
                                                                         end)
 
-                                                                        -- Add BottomDragFrame (white bar underneath UI for dragging - like the resizer)
                                                                         local BottomDragFrame = Library:Create('Frame', {
                                                                             Name = 'BottomDragFrame',
                                                                             AnchorPoint = Vector2.new(0.5, 0),
@@ -3844,7 +3805,6 @@
                                                                             Parent = Outer,
                                                                         })
 
-                                                                        -- Add hover animations to bottom drag frame
                                                                         BottomDragFrame.MouseEnter:Connect(function()
                                                                             local tweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                                                                             local tween = TweenService:Create(BottomDragFrame, tweenInfo, { BackgroundTransparency = 0.35 })
@@ -3918,7 +3878,6 @@
                                                                                     RenderStepped:Wait()
                                                                                 end
                                                                             else
-                                                                                -- Touch: track the live position via InputChanged
                                                                                 local currentTouchPos = Input.Position
 
                                                                                 local touchConn
@@ -3960,7 +3919,6 @@
                                                                         }, true);
 
                                                                         local function updateToggleSize()
-                                                                            -- size is fixed, no-op kept for compatibility
                                                                         end
                                                                         updateToggleSize()
 
@@ -4048,7 +4006,6 @@
                                                                         BorderColor3 = 'AccentColor';
                                                                     });
 
-                                                                    -- Add UICorner for rounded bottom-right
                                                                     Library:Create('UICorner', {
                                                                         CornerRadius = UDim.new(0, 10);
                                                                         Parent = Inner;
@@ -4076,7 +4033,6 @@
                                                                         Parent = Inner;
                                                                     });
 
-                                                                    -- This color belongs to the window configuration rather than the active theme.
                                                                     Library:RemoveFromRegistry(AddedTitleLabel);
 
                                                                     local MainSectionOuter = Library:Create('Frame', {
@@ -4661,7 +4617,6 @@
                                                                             local BoxInner = Library:Create('Frame', {
                                                                                 BackgroundColor3 = Library.BackgroundColor;
                                                                                 BorderColor3 = Color3.new(0, 0, 0);
-                                                                                -- BorderMode = Enum.BorderMode.Inset;
                                                                                 Size = UDim2.new(1, -2, 1, -2);
                                                                                 Position = UDim2.new(0, 1, 0, 1);
                                                                                 ZIndex = 4;
@@ -4739,7 +4694,6 @@
                                                                             return Tab:AddGroupbox({ Side = 2; Name = Name; });
                                                                         end;
 
-                                                                        -- Full-width groupbox: spans both columns
                                                                         local FullSide do
                                                                             FullSide = Library:Create('ScrollingFrame', {
                                                                                 Active = true;
@@ -4769,7 +4723,6 @@
                                                                         end
 
                                                                         function Tab:AddFullGroupbox(Name)
-                                                                            -- Hide left/right columns; show full-width column
                                                                             LeftSide.Visible = false
                                                                             RightSide.Visible = false
                                                                             FullSide.Visible = true
@@ -4881,7 +4834,6 @@
                                                                             local BoxInner = Library:Create('Frame', {
                                                                                 BackgroundColor3 = Library.BackgroundColor;
                                                                                 BorderColor3 = Color3.new(0, 0, 0);
-                                                                                -- BorderMode = Enum.BorderMode.Inset;
                                                                                 Size = UDim2.new(1, -2, 1, -2);
                                                                                 Position = UDim2.new(0, 1, 0, 1);
                                                                                 ZIndex = 4;
@@ -5037,7 +4989,6 @@
                                                                                 Tab:AddBlank(3);
                                                                                 Tab:Resize();
 
-                                                                                -- Show first tab (number is 2 cus of the UIListLayout that also sits in that instance)
                                                                                 if #TabboxButtons:GetChildren() == 2 then
                                                                                     Tab:Show();
                                                                                 end;
@@ -5064,7 +5015,6 @@
                                                                             end;
                                                                         end);
 
-                                                                        -- This was the first tab added, so we show it by default.
                                                                         if #TabContainer:GetChildren() == 1 then
                                                                             Tab:ShowTab();
                                                                         end;
@@ -5098,12 +5048,10 @@
                                                                         local FadeTweenInfo = TweenInfo.new(FadeTime, IsMobileDevice and Enum.EasingStyle.Quad or Enum.EasingStyle.Linear, Enum.EasingDirection.Out);
 
                                                                         if Toggled then
-                                                                            -- A bit scuffed, but if we're going from not toggled -> toggled we want to show the frame immediately so that the fade is visible.
                                                                             Outer.Visible = true;
 
                                                                             if not IsMobileDevice then
                                                                                 task.spawn(function()
-                                                                                    -- TODO: add cursor fade?
                                                                                     local State = InputService.MouseIconEnabled;
 
                                                                                     local Cursor = Drawing.new('Triangle');
@@ -5124,12 +5072,11 @@
 
                                                                                         Cursor.Color = Library.AccentColor;
 
-                                                                                        -- Proper mouse cursor arrow shape (larger with clear stem)
                                                                                         local size = 18
                                                                                         local stemWidth = 3
-                                                                                        Cursor.PointA = Vector2.new(mPos.X, mPos.Y);  -- tip (top)
-                                                                                        Cursor.PointB = Vector2.new(mPos.X + size * 0.6, mPos.Y + size * 0.55);  -- right edge
-                                                                                        Cursor.PointC = Vector2.new(mPos.X + stemWidth, mPos.Y + size);  -- bottom right of stem
+                                                                                        Cursor.PointA = Vector2.new(mPos.X, mPos.Y);
+                                                                                        Cursor.PointB = Vector2.new(mPos.X + size * 0.6, mPos.Y + size * 0.55);
+                                                                                        Cursor.PointC = Vector2.new(mPos.X + stemWidth, mPos.Y + size);
 
                                                                                         CursorOutline.PointA = Cursor.PointA;
                                                                                         CursorOutline.PointB = Cursor.PointB;
