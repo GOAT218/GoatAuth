@@ -145,7 +145,6 @@ local ThemeManager = {} do
 		if self.Library.GiveSignal then self.Library:GiveSignal(connection) end
 	end
 
-	-- Pine garland with lights in the top right corner: it runs from the top edge round to the side edge.
 	function ThemeManager:CreateChristmasLights(layer)
 		local radius = 104
 		local rgb = Color3.fromRGB
@@ -153,7 +152,6 @@ local ThemeManager = {} do
 		local bulbColors = { rgb(232, 52, 62), rgb(255, 196, 61), rgb(62, 200, 105), rgb(70, 150, 255), rgb(255, 240, 214) }
 		local red, darkRed, gold = rgb(214, 40, 52), rgb(150, 22, 36), rgb(232, 184, 72)
 
-		-- everything hangs off one anchor in the top right corner, so phones can shrink it as a whole
 		local corner = Instance.new('Frame')
 		corner.Name = 'Garland'
 		corner.BackgroundTransparency = 1
@@ -166,7 +164,6 @@ local ThemeManager = {} do
 			scale.Parent = corner
 		end
 
-		-- positions are measured from the top right corner, x counting leftwards as negative
 		local function frame(parent, x, y, width, height, color, zindex, round)
 			local object = Instance.new('Frame')
 			object.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -191,7 +188,6 @@ local ThemeManager = {} do
 			object.Rotation = math.deg(math.atan2(delta.Y, delta.X))
 		end
 
-		-- two soft swags, pinned at both edges and in the middle
 		local function point(t)
 			local angle = t * math.pi / 2
 			local reach = radius + 9 * math.abs(math.sin(t * math.pi * 2))
@@ -216,7 +212,6 @@ local ThemeManager = {} do
 			end
 		end
 
-		-- light wire twisting round the branch
 		local previous = point(0)
 		for step = 1, 44 do
 			local t = step / 44
@@ -251,12 +246,10 @@ local ThemeManager = {} do
 			glows[index] = { glow, halo }
 		end
 
-		-- baubles on threads, swinging a little
 		local baubles = {}
 		for index, data in ipairs({ { t = 0.33, length = 30, color = gold }, { t = 0.74, length = 22, color = red } }) do
 			local at = point(data.t)
 			local height = (data.length + 18) * 2
-			-- the holder is centred on the knot, so rotating it swings the bauble from there
 			local swing = frame(corner, at.X, at.Y, 20, height, data.color, 50)
 			swing.BackgroundTransparency = 1
 			local knot = height / 2
@@ -271,7 +264,6 @@ local ThemeManager = {} do
 			baubles[index] = swing
 		end
 
-		-- bow on the middle pin
 		local pin = point(0.5)
 		for side = -1, 1, 2 do
 			local tail = frame(corner, pin.X + side * 5, pin.Y + 11, 6, 20, darkRed, 54)
@@ -299,7 +291,6 @@ local ThemeManager = {} do
 		return twinkle, sway
 	end
 
-	-- The hat sits over the corner, outside the window, because the window clips its own children.
 	function ThemeManager:CreateChristmasHat(holder)
 		local hat = Instance.new('ImageLabel')
 		hat.Name = 'ChristmasHat'
@@ -380,7 +371,6 @@ local ThemeManager = {} do
 		local twinkle, sway = self:CreateChristmasLights(layer)
 		self.SetChristmasHat = self:CreateChristmasHat(holder)
 
-		-- presents and tree at the bottom
 		image('Tree', 102517715549136, Vector2.new(1, 1), UDim2.new(1, -4, 1, -2), UDim2.fromOffset(92, 92), 0.3, 42)
 		image('Gift', 576222678, Vector2.new(0, 1), UDim2.new(0, 6, 1, -4), UDim2.fromOffset(44, 44), 0.2, 42)
 		local cane = image('CandyCane', 4527692028, Vector2.new(0, 1), UDim2.new(0, 42, 1, -4), UDim2.fromOffset(40, 40), 0.25, 42)
@@ -604,7 +594,6 @@ local ThemeManager = {} do
 		local theme = self.BuiltInThemes[self.DefaultTheme] and self.DefaultTheme or 'Halloween'
 		local content = isfile(self.Folder .. '/themes/default.txt') and readfile(self.Folder .. '/themes/default.txt')
 
-		-- Christmas season: every saved default is replaced once. Whatever is set as default afterwards is kept.
 		local seasonMarker = self.Folder .. '/christmas-default.txt'
 		if self.BuiltInThemes['Christmas'] and not isfile(seasonMarker) then
 			content = 'Christmas'
@@ -686,7 +675,6 @@ local ThemeManager = {} do
 		return out
 	end
 
-	-- scripts trim the built in list, so themes added later are put back here
 	function ThemeManager:RestoreThemes()
 		self.BuiltInThemes.Experimental = self.BuiltInThemes.Experimental
 			or { 35, { FontColor = 'ffffff', MainColor = '232323', AccentColor = 'd47ad8', BackgroundColor = '1e1e1e', OutlineColor = '323232' } }
@@ -821,7 +809,6 @@ local ThemeManager = {} do
 		local old, new = Library.Font, Enum.Font[name]
 		Library.Font = new
 
-		-- only text that follows the menu font changes, headings keep their own
 		for _, object in ipairs(Library.ScreenGui:GetDescendants()) do
 			if object:IsA('TextLabel') or object:IsA('TextButton') or object:IsA('TextBox') then
 				if object.Font == old then object.Font = new end

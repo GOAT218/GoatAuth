@@ -103,7 +103,6 @@ local Dialogues = {}
 getgenv().Toggles = Toggles
 getgenv().Options = Options
 
---// CustomImageManager \\--
 local BaseURL = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/refs/heads/main/"
 local CustomImageManager = {}
 local CustomImageManagerAssets = {
@@ -302,8 +301,6 @@ local Library = {
     ImageManager = CustomImageManager;
 };
 
--- Custom cursor styles, drawn with Drawing shapes. Offsets are relative to the mouse point.
--- role "fill" uses the accent colour, role "edge" is the black outline.
 Library.CursorStyle = "Arrow"
 do
 	local V = Vector2.new
@@ -331,7 +328,6 @@ do
 		return list
 	end
 
-	-- the usual pointer: tip on the mouse, notch and tail on the right
 	local A, B, C, D, E, F, G = V(0, 0), V(0, 16.5), V(4, 12.5), V(6.8, 19), V(9.4, 17.9), V(6.7, 11.6), V(11.8, 11.6)
 	local arrowOutline = loop({ A, B, C, D, E, F, G }, "edge", 1)
 	local function arrow(scale)
@@ -366,7 +362,6 @@ end
 Library.PremiumUnlocked = false
 Library.PremiumControls = {}
 
--- Always re-read LuaProt's flag. Do not trust a one-shot PremiumUnlocked flip.
 local function DetectLuaProtPremiumKey()
 	local Success, Premium = pcall(function()
 		return LP_PREMIUM
@@ -391,7 +386,6 @@ function Library:IsPremiumKey()
 end
 
 function Library:SetPremiumAccess(Unlocked)
-	-- Unlock only if LuaProt still says premium. Blocks Library:SetPremiumAccess(true) spoofing.
 	Unlocked = Unlocked == true and DetectLuaProtPremiumKey()
 	if self.PremiumUnlocked and not Unlocked then
 		for _, Control in ipairs(self.PremiumControls) do
@@ -413,7 +407,6 @@ function Library:SetPremiumPurchaseURL(Url)
 	self.PremiumPurchaseURL = type(Url) == 'string' and Url or nil
 end
 
--- Wrap premium feature logic (loops/hooks), not only the UI toggle.
 function Library:RunIfPremium(FeatureName, Callback, ...)
 	if self:IsPremiumKey() then
 		return true, Callback(...)
@@ -496,7 +489,6 @@ function Library:CanUsePremium(Control)
 	if not Control or not Control.Premium then
 		return true
 	end
-	-- Live check every click — PremiumUnlocked alone is not enough.
 	if self:IsPremiumKey() then
 		return true
 	end
@@ -795,15 +787,12 @@ end
 
 Library.MinSize = ternary(Library.IsMobile, Vector2.new(320, 200), Vector2.new(500, 300))
 
--- phones get a window that leaves room around it for the game and its touch controls
 function Library:FitMobileSize(Width, Height)
     local Camera = workspace.CurrentCamera
     local Viewport = Camera and Camera.ViewportSize or Vector2.new(800, 400)
     return math.min(Width, 460, Viewport.X - 20), math.min(Height, 360, math.floor(Viewport.Y * 0.8))
 end
 
--- A finger that lands on a control may be starting a scroll, so touch acts on release
--- and only if it stayed put. Mouse clicks act straight away.
 function Library:ConnectTap(GuiObject, Callback)
     return GuiObject.InputBegan:Connect(function(Input)
         if Input.UserInputType ~= Enum.UserInputType.Touch then
@@ -824,7 +813,6 @@ function Library:ConnectTap(GuiObject, Callback)
     end)
 end
 
---// DPI Functions \\--
 local function ApplyDPIScale(Position)
     return UDim2.new(Position.X.Scale, Position.X.Offset * DPIScale, Position.Y.Scale, Position.Y.Offset * DPIScale)
 end
@@ -890,7 +878,6 @@ table.insert(Library.Signals, RenderStepped:Connect(function(Delta)
 end
 end))
 
---// Icon Module \\--
 local FetchIcons, Icons = pcall(function()
     return (loadstring(
         game:HttpGet("https://raw.githubusercontent.com/deividcomsono/lucide-roblox-direct/refs/heads/main/source.lua")
@@ -931,7 +918,6 @@ function Library:SetIconModule(module)
     Icons = module
 end
 
---// BetterColor \\--
 function Library:GetBetterColor(Color, Add)
     Add = Add * 2
     return Color3.fromRGB(
@@ -941,7 +927,6 @@ function Library:GetBetterColor(Color, Add)
     )
 end
 
---// Validate \\--
 function Library:Validate(Table, Template)
     if typeof(Table) ~= "table" then
         return Template
@@ -958,7 +943,6 @@ function Library:Validate(Table, Template)
     return Table
 end
 
---// SetDPIScale \\--
 function Library:SetDPIScale(value)
     assert(type(value) == "number", "Expected type number for DPI scale but got " .. typeof(value))
     DPIScale = value / 100
@@ -1050,8 +1034,6 @@ function Library:ApplyGlow(Inst)
 
 end;
 
--- Layered top edge: a slightly dim line, a bright one, a faint one, and a soft sheen fading downwards.
--- Line is the 2px accent frame at the top of a section.
 function Library:AddTopGlow(Line, SheenZIndex)
     Line.BackgroundTransparency = 0.14
     local Bright = Library:Create('Frame', {
@@ -1088,7 +1070,6 @@ function Library:AddTopGlow(Line, SheenZIndex)
     });
 end;
 
--- Window and group box titles, so a theme can move them to the left
 Library.TitleAlignment = 'Center'
 Library.SectionTitles = {}
 
@@ -1384,7 +1365,6 @@ function Library:BindResizeHandleGhost(clipInst, circleInst, getSize, setSize, o
 end
 
 function Library:AddToolTip(InfoStr, HoverInstance)
-    -- built on the first hover and destroyed with its owner, so lists that are rebuilt do not pile up tooltips
     local Tooltip
 
     local function Build()
@@ -1553,7 +1533,6 @@ function Library:RemoveFromRegistry(Instance)
     local Data = Library.RegistryMap[Instance];
 
     if Data then
-        -- order does not matter, so the last entry takes the free slot
         local Registry = Library.Registry;
         local Last = Registry[#Registry];
         Registry[Data.Idx] = Last;
@@ -3299,7 +3278,6 @@ do
 
         function Toggle:SetValue(Bool)
             Bool = (not not Bool);
-            -- Only gate turning ON; free users must still be able to turn premium toggles off.
             if Bool and not Library:CanUsePremium(Toggle) then return false end
             Toggle.Value = Bool;
             Toggle:Display();
@@ -4393,7 +4371,6 @@ do
             Parent = Scroll;
         });
 
-        -- ScrollingFrame reserves ScrollBarThickness pixels from its layout width.
         local ResponsiveCellWidth = -((CellPadding.X * (Columns - 1) + 3) / Columns);
         Library:Create('UIGridLayout', {
             CellPadding = UDim2.fromOffset(CellPadding.X, CellPadding.Y);
@@ -5369,7 +5346,6 @@ do
         return Passthrough;
     end;
 
-    -- Search registry: every element records the rows it creates so the window's search bar can filter them.
     Library.SearchItems = {};
     local SearchDepth = 0;
     local function SearchPlain(Text)
@@ -5814,7 +5790,6 @@ function Library:CreateWindow(...)
         Parent = ScreenGui;
     });
     Library:MakeDraggable(Outer, 25, true);
-    -- 3-layer soft shadow (default layer 3)
     local ShadowHolder = Library:Create('Frame', {
         AnchorPoint = Outer.AnchorPoint,
         BackgroundTransparency = 1,
@@ -5876,13 +5851,11 @@ function Library:CreateWindow(...)
     Outer:GetPropertyChangedSignal("Visible"):Connect(SyncShadow);
     Outer:GetPropertyChangedSignal("AnchorPoint"):Connect(SyncShadow);
     SyncShadow();
-    -- Centered fade animations (no top-left scale drift, no layout thrash = no lag)
     local OpenTweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out);
     local CloseTweenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.In);
     Library._ShadowHolder = ShadowHolder;
     Library._SyncShadow = SyncShadow;
     Library._ToggleDebounce = false;
-    -- keep legacy scales for compat but unused (prevents nil errors if old toggle code references)
     Library._OuterUIScale = { Scale = 1 };
     Library._ShadowUIScale = { Scale = 1 };
 
@@ -6027,7 +6000,6 @@ function Library:CreateWindow(...)
         ZIndex = 1;
         Parent = TabBarInner;
     });
-    -- room for the 1px borders of the tab buttons, which a scrolling frame would clip
     Library:Create('UIPadding', {
         PaddingTop = UDim.new(0, 1);
         PaddingBottom = UDim.new(0, 1);
@@ -6238,8 +6210,6 @@ function Library:CreateWindow(...)
     });
     Library.BackgroundImage = BackgroundImage;
 
-    -- Animated Halloween backdrop. Everything is drawn with UI instances so it
-    -- scales cleanly and does not rely on external Roblox image assets.
     local HalloweenLayer = Library:Create('Frame', {
         Name = 'HalloweenLayer';
         BackgroundTransparency = 1;
@@ -6439,7 +6409,6 @@ function Library:CreateWindow(...)
 	local WindowLayoutBase
 	local TopLayoutAppearance
 	local ShadowImages = { ShadowImage, ShadowImageOuter, ShadowImageFar }
-	-- sharp window edges: the soft halo is switched off
 	for _, Image in ipairs(ShadowImages) do Image.Visible = false end
 	local BaseShadowAppearance = {}
 	for _, Image in ipairs(ShadowImages) do
@@ -6515,7 +6484,6 @@ function Library:CreateWindow(...)
 			Size = UDim2.new(Outer.Size.X.Scale, Outer.Size.X.Offset - CurrentExtension, Outer.Size.Y.Scale, Outer.Size.Y.Offset),
 			Position = UDim2.new(Outer.Position.X.Scale, Outer.Position.X.Offset + CurrentExtension * (1 - Outer.AnchorPoint.X), Outer.Position.Y.Scale, Outer.Position.Y.Offset),
 		}
-		-- The full window grows left while the content retains its screen position.
 		local Extension = Window.SidebarExpanded and (SidebarExpandedWidth - SidebarCollapsedWidth) or 0
 		local Width = Window.SidebarExpanded and SidebarExpandedWidth or SidebarCollapsedWidth
 		local ContentOffset = SidebarCollapsedWidth + 12
@@ -7185,7 +7153,6 @@ function Library:CreateWindow(...)
         Library.Toggled = willOpen
         ModalElement.Modal = willOpen
 
-        -- Centered fade (GroupTransparency on CanvasGroup) - no top-left drift, no layout lag
         if willOpen then
             Outer.Visible = true
             Outer.GroupTransparency = 1
@@ -7255,7 +7222,6 @@ function Library:CreateWindow(...)
                 ClearShapes();
             end);
         else
-            -- close: centered fade (CanvasGroup GroupTransparency) - no top-left drift, no layout lag
             TweenService:Create(Outer, CloseTweenInfo, { GroupTransparency = 1 }):Play()
             if Library.UseBlur and Library.BlurEffect then
                 Library.BlurEffect.Size = 0
@@ -7406,7 +7372,6 @@ function Library:CreateWindow(...)
         Window:SetWindowSize(w, h, true)
     end)
 
-    -- Search bar under the window: filters every element by name, tooltip, groupbox and tab.
     do
         local SearchEnabled = Config.SearchBar ~= false;
         local HintAllowed = InputService.KeyboardEnabled and not Library.IsMobile;
@@ -7459,7 +7424,6 @@ function Library:CreateWindow(...)
         Library:AddToRegistry(BarLine, { BackgroundColor3 = 'AccentColor'; });
         Library:AddTopGlow(BarLine, 4);
 
-        -- square magnifier, so the icon keeps the sharp look of the rest of the library
         local Icon = Library:Create('Frame', {
             BackgroundTransparency = 1;
             Position = UDim2.new(0, 8, 0.5, -7);
@@ -7549,7 +7513,6 @@ function Library:CreateWindow(...)
             Parent = BarInner;
         });
 
-        -- placement ---------------------------------------------------------
         local function PlaceBar()
             local Cam = workspace.CurrentCamera;
             local Viewport = Cam and Cam.ViewportSize or Vector2.new(1920, 1080);
@@ -7578,7 +7541,6 @@ function Library:CreateWindow(...)
             BarGroup.GroupTransparency = Outer.GroupTransparency;
         end));
 
-        -- filtering ---------------------------------------------------------
         local function Plain(Text)
             if type(Text) ~= 'string' then return ''; end;
             local Stripped = Text:gsub('<[^>]*>', '');
@@ -7597,7 +7559,6 @@ function Library:CreateWindow(...)
             return Item.Text .. ' ' .. Plain(Card.Name) .. ' ' .. Plain(OwnerRoot(Item.Owner).SearchName) .. ' ' .. Plain(Item.Tab.Name);
         end;
 
-        -- false when a dependency keeps the element hidden, so it is not counted
         local function ItemAvailable(Item)
             local Owner = Item.Owner;
             while Owner do
@@ -7738,7 +7699,6 @@ function Library:CreateWindow(...)
             if Words then ApplySearch(false); end;
         end;
 
-        -- flash the first match, like a find-in-page
         local function FlashFirst()
             local Shown = CurrentTab();
             if not Words or not Shown then return; end;
@@ -7780,7 +7740,6 @@ function Library:CreateWindow(...)
             end;
         end;
 
-        -- input -------------------------------------------------------------
         local function SetFocusLook(Focused)
             SetKey(BarOuter, 'BorderColor3', Focused and 'AccentColor' or 'OutlineColor');
             SetKey(IconStroke, 'Color', Focused and 'AccentColor' or 'DisabledTextColor');
