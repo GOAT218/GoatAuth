@@ -260,6 +260,10 @@ local DISCORD_LABEL = "discord.gg/PMYBkah2Kq"
 local KEY_FILE = "goat_hub_key.txt"
 local LOGO_IMAGE = "rbxassetid://120910636292753"
 
+-- GoatHub web auth (GOATHUB-WEB / goathub.lat) — not LuaProt, not GitHub manifest.
+local GOATHUB_SITE = "https://goathub.lat"
+local GOATHUB_HUB_CONFIG_URL = GOATHUB_SITE .. "/api/hub/loader?view=json"
+
 local Games = {
 	{ Id = 6035872082, Place = 17625359962, Name = "Rivals", Script = "70770555380354344965", Playing = 155515 },
 	{ Id = 7935634976, Place = 102871156420149, Name = "The Lost Front", Script = "59964054702423901643", Playing = 3275 },
@@ -304,6 +308,106 @@ local function scriptIdForThisGame()
 		end
 	end
 	return nil
+end
+
+local function httpGetBody(url)
+	bindLuaProtHttp()
+	local src = select(1, httpFetch(url))
+	if type(src) == "string" and #src >= 50 then
+		return src
+	end
+	local ok, body = pcall(function()
+		return game:HttpGet(url)
+	end)
+	if ok and type(body) == "string" then
+		return body
+	end
+	return nil
+end
+
+local function resolveGoatHubWebLoaderUrl()
+	local g = (getgenv and getgenv()) or _G
+	if type(g.GOATHUB_FREE_LOADER_URL) == "string" and g.GOATHUB_FREE_LOADER_URL ~= "" then
+		return g.GOATHUB_FREE_LOADER_URL
+	end
+	local body = httpGetBody(GOATHUB_HUB_CONFIG_URL)
+	if type(body) ~= "string" or #body < 2 then
+		return nil
+	end
+	local ok, cfg = pcall(function()
+		return game:GetService("HttpService"):JSONDecode(body)
+	end)
+	if ok and type(cfg) == "table" and type(cfg.loaderUrl) == "string" and cfg.loaderUrl ~= "" then
+		return cfg.loaderUrl
+	end
+	return nil
+end
+
+local function runGoatHubWebLoader(loaderApiUrl)
+	if type(loaderApiUrl) ~= "string" or loaderApiUrl == "" then
+		return false
+	end
+
+	getgenv().GOAT_HUB_FFA = true
+	getgenv().GOAT_HUB_MODE = "goathub-web"
+	getgenv().GOATHUB_LOADER_URL = loaderApiUrl
+	Goat_key = Goat_key or ""
+
+	updateCard({
+		title = "GOAT Hub",
+		account = GameNames[GameId] or "Universal",
+		meta = "GoatHub auth loading…",
+	})
+	startScrubLoop()
+
+	local src = httpGetBody(loaderApiUrl)
+	if type(src) ~= "string" or #src < 200 then
+		updateCard({
+			title = "GOAT Hub",
+			account = "Free load failed",
+			meta = "Could not fetch loader",
+			dismissAfter = 5,
+		})
+		return false
+	end
+	local chunk, err = loadstring(src, "GoatHubWebBootstrap")
+	if not chunk then
+		updateCard({
+			title = "GOAT Hub",
+			account = "Compile error",
+			meta = tostring(err),
+			dismissAfter = 6,
+		})
+		return false
+	end
+	local ok, runErr = pcall(chunk)
+	if not ok then
+		updateCard({
+			title = "GOAT Hub",
+			account = "Script error",
+			meta = tostring(runErr),
+			dismissAfter = 6,
+		})
+		return false
+	end
+	if not welcomeShown then
+		showWelcome()
+	end
+	return true
+end
+
+local function loadFreeOrUniversalHub()
+	local loaderUrl = resolveGoatHubWebLoaderUrl()
+	if not loaderUrl then
+		updateCard({
+			title = "GOAT Hub",
+			account = "GoatHub loader offline",
+			meta = "Configure GOATHUB_HUB_LOADER_PREFIX on Vercel",
+			dismissAfter = 5,
+		})
+		return false
+	end
+	return runGoatHubWebLoader(loaderUrl)
 end
 
 local function loadLuaProtSdk()
@@ -1820,13 +1924,7 @@ end
 local function LoadScript()
 	local scriptId = scriptIdForThisGame()
 	if not scriptId then
-		updateCard({
-			title = "GOAT Hub",
-			account = "No script for this game",
-			meta = "GameId " .. tostring(GameId),
-			dismissAfter = 4,
-		})
-		return false
+		return loadFreeOrUniversalHub()
 	end
 
 	local sdkOk, sdk = loadLuaProtSdk()
