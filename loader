@@ -284,7 +284,7 @@ local Games = {
 	{ Id = 97314177, Place = 221718525, Name = "Ninja Tycoon", Script = "89066052075251198843", Playing = 623 },
 	{ Id = 9187332740, Place = 109020905733214, Name = "STRAFE FPS", Script = "96418341488361702046", Playing = 514 },
 	{ Id = 3989768869, Place = 11156779721, Name = "The Survival Game", Script = "60887533351036579318", Playing = 413 },
-	{ Id = 5369242581, Place = 15555246249, Name = "Dogs of War", Script = "88512928415190764448", Playing = 293 },
+	{ Id = 10775238060, Place = 124079485347539, Name = "Helmetcam", Script = "88512928415190764448", Playing = 16789 },
 }
 
 local Scripts = {}
